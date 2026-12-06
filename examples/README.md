@@ -1,11 +1,40 @@
-# Planned verification examples
+# Checkpoint demonstration
 
-Setup is complete and the build checkpoint is pending. These cases describe expected prototype behavior and await implementation and verification.
+Build the application using the [README instructions](../README.md), then run this from the project root.
 
-1. **Mixed severity.** Add a suspicious email (Medium), outdated software (Low), suspected ransomware (Critical), and repeated failed administrator logins (High), in that order. The active list should show ransomware, failed logins, email, and outdated software.
-2. **Equal severity.** Add a second High incident with a different title. The first High incident should still appear before it. Resolve the first High incident and undo the resolution. The original order should return.
-3. **ID lookup.** Find an ID assigned to one of the fictional incidents. Check that the record matches its title, device or IP, severity, status, and note. Look up an unused ID and expect a clear missing-record message.
-4. **Resolve and undo.** Move an Open incident to In Progress, then resolve it. Check that it leaves the active list and that looking it up returns Resolved. Undo once and expect its status to return to In Progress and its priority position to be restored.
-5. **Undo in reverse order.** In a fresh run, change incident A from Open to In Progress, then change incident B from Open to Resolved. The first undo should restore B to Open and return it to the active list. The next undo should restore A to Open.
-6. **Invalid input.** Enter a nonnumeric menu choice and an out-of-range number. Expect the menu to recover. Try changing a missing ID, choosing an invalid status, and setting a record to its current status after one valid change. The next undo should still reverse that valid change.
-7. **Empty structures.** In a fresh run, list active incidents and then try undo. Expect messages for the empty list and empty undo history, and verify the program can still exit cleanly.
+```sh
+./build/cyber_incident_desk < examples/checkpoint-input.txt
+```
+
+The [input file](checkpoint-input.txt) supplies the same choices and text you would type in the terminal. The five reports are fictional.
+
+## Expected behavior
+
+1. Add Medium, Low, Critical, High, and High reports in that order. Listing active reports should show IDs `3, 4, 5, 1, 2`, with the earlier High report before the later one.
+2. Find report `4`. The report should show its title, device, severity, status, and evidence note.
+3. Change report `4` to In Progress and then Resolved. The next active list should show `3, 5, 1, 2`, and searching for report `4` should show Resolved.
+4. Undo the resolution. Report `4` should return as In Progress and appear before report `5`. Exit.
+
+## Observed results
+
+The first listing in the verified run contained these rows.
+
+```text
+#3 | Suspected ransomware | Critical | Open
+#4 | Failed admin logins | High | Open
+#5 | Unusual admin session | High | Open
+#1 | Suspicious email | Medium | Open
+#2 | Outdated software | Low | Open
+```
+
+After resolution, the second listing showed IDs `3, 5, 1, 2`, and finding report `4` printed `Status: Resolved`. Undo printed `Restored incident #4 to In Progress.` The final listing contained these rows before the program exited with status 0.
+
+```text
+#3 | Suspected ransomware | Critical | Open
+#4 | Failed admin logins | High | In Progress
+#5 | Unusual admin session | High | Open
+#1 | Suspicious email | Medium | Open
+#2 | Outdated software | Low | Open
+```
+
+The [automated checks](../README.md#tests-and-demo) also exercised a missing ID, several undos in reverse order, invalid menu and field input, empty structures, and end-of-input.
