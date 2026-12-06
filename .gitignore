@@ -1,0 +1,20 @@
+/build/
+/a.out
+
+# Compiler artifacts
+*.o
+*.obj
+*.d
+*.dSYM/
+*.exe
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
