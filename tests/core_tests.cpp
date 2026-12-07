@@ -2,6 +2,7 @@
 
 #include <initializer_list>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -132,6 +133,61 @@ void rejectedChangesAndEmptyHistory() {
     expectOrder(desk, {1});
 }
 
+void expectIds(const std::vector<const Incident*>& records, std::initializer_list<int> expected) {
+    std::vector<int> ids;
+    for (const Incident* record : records) {
+        ids.push_back(record->id);
+    }
+    expect(ids == std::vector<int>(expected), "Unexpected matching incident IDs or order");
+}
+
+void filtersAndSummary() {
+    IncidentDesk desk;
+    expectIds(desk.filterRecords(), {});
+    const auto empty = desk.summary();
+    expect(empty.total() == 0 && empty.active() == 0 &&
+               empty.bySeverity == std::array<std::size_t, 4>{0, 0, 0, 0},
+           "An empty desk should show zero counts");
+
+    desk.add("Logins", "ws-01", Severity::High, "Review");
+    const Incident& newer = desk.add("Session", "ws-02", Severity::High, "Review");
+    desk.add("Update", "ws-03", Severity::Low, "Review");
+    expect(desk.changeStatus(1, Status::InProgress) == StatusChange::Changed, "Change status of #1");
+    expect(desk.changeStatus(2, Status::Resolved) == StatusChange::Changed, "Resolve #2");
+    expectIds(desk.filterRecords(), {1, 2, 3});
+    expectIds(desk.filterRecords(Severity::High), {1, 2});
+    expectIds(desk.filterRecords(std::nullopt, Status::Resolved), {2});
+    expectIds(desk.filterRecords(Severity::High, Status::InProgress), {1});
+    expectIds(desk.filterRecords(Severity::Low, Status::Resolved), {});
+    const auto resolved = desk.summary();
+    expect(resolved.total() == 3 && resolved.open == 1 && resolved.inProgress == 1 &&
+               resolved.resolved == 1 && resolved.active() == 2 &&
+               resolved.bySeverity == std::array<std::size_t, 4>{0, 2, 0, 1},
+           "The summary should include resolved cases in severity totals");
+    expectOrder(desk, {1, 3});
+    expect(desk.undo() == &newer, "Read-only operations should leave undo history unchanged");
+    expectOrder(desk, {1, 2, 3});
+    const auto restored = desk.summary();
+    expect(restored.total() == 3 && restored.active() == 3 && restored.open == 2 &&
+               restored.inProgress == 1 && restored.resolved == 0 && restored.bySeverity == resolved.bySeverity,
+           "Undo should update status and active counts while retaining severity totals");
+}
+
+void restoredRecordOrderAndIds() {
+    IncidentDesk desk({
+        {90, "Resolved report", "ws-90", Severity::High, Status::Resolved, "Review complete"},
+        {42, "Newer High", "ws-42", Severity::High, Status::InProgress, "Review started"},
+        {7, "Older High", "ws-07", Severity::High, Status::Open, "Review"},
+        {4, "Critical report", "ws-04", Severity::Critical, Status::Open, "Review"},
+    });
+    expectOrder(desk, {4, 7, 42});
+    expectIds(desk.filterRecords(std::nullopt, Status::Resolved), {90});
+    expect(desk.undo() == nullptr, "Imported reports should start with an empty undo history");
+    expect(desk.add("Later report", "ws-91", Severity::High, "Review").id == 91,
+           "The next ID should follow the highest loaded ID, including resolved reports");
+    expectOrder(desk, {4, 7, 42, 91});
+}
+
 }  // namespace
 
 int main() {
@@ -141,9 +197,11 @@ int main() {
         statusChangesAndUndo();
         reopeningAndEmptyList();
         rejectedChangesAndEmptyHistory();
+        filtersAndSummary();
+        restoredRecordOrderAndIds();
     } catch (const std::exception& error) {
         std::cerr << "Core tests failed: " << error.what() << '\n';
         return 1;
     }
-    std::cout << "5 core test groups passed.\n";
+    std::cout << "7 core test groups passed.\n";
 }

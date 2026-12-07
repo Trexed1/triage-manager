@@ -1,6 +1,10 @@
 /build/
 /a.out
 
+# Local incident sessions
+incidents.txt
+incidents.txt.tmp.*
+
 # Compiler artifacts
 *.o
 *.obj
