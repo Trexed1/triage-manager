@@ -1,0 +1,54 @@
+1
+Suspicious email
+mailbox-test
+3
+Employee reported an unexpected link
+1
+Outdated software
+ws-22
+4
+Inventory scan flagged an old version
+1
+Suspected ransomware
+ws-07
+1
+Fictional report of unexpected file changes
+1
+Failed admin logins
+server-test
+2
+Five failed attempts in the fictional log
+1
+Unusual admin session
+ws-15
+2
+Fictional session flagged for review
+2
+3
+4
+4
+4
+2
+4
+4
+3
+2
+3
+4
+5
+2
+4
+2
+3
+7
+2
+0
+7
+0
+3
+7
+4
+3
+8
+9
+6

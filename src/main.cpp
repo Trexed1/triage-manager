@@ -1,13 +1,16 @@
-#include "incident_desk.h"
+#include "incident_storage.h"
 
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 namespace {
+
+const std::filesystem::path dataPath = "incidents.txt";
 
 const char* severityName(Severity severity) {
     switch (severity) {
@@ -49,29 +52,38 @@ bool readRequiredText(const char* prompt, std::string& value) {
     if (!std::getline(std::cin, value)) {
         return false;
     }
-    if (value.find_first_not_of(" \t\r\n\f\v") == std::string::npos) {
+    if (!hasRequiredText(value)) {
         std::cout << "This field is required. Incident was not added.\n";
         return false;
     }
     return true;
 }
 
-void addIncident(IncidentDesk& desk) {
+bool addIncident(IncidentDesk& desk) {
     std::string title, device, description;
     int severity;
     if (!readRequiredText("Title: ", title) ||
         !readRequiredText("Affected device or IP: ", device) ||
         !readNumber("Severity (1 Critical, 2 High, 3 Medium, 4 Low): ", 1, 4, severity) ||
         !readRequiredText("Description or evidence note: ", description)) {
-        return;
+        return false;
     }
 
     try {
         const Incident& incident = desk.add(std::move(title), std::move(device),
                                             static_cast<Severity>(severity), std::move(description));
         std::cout << "Added incident #" << incident.id << ".\n";
+        return true;
     } catch (const std::overflow_error& error) {
         std::cout << error.what() << '\n';
+        return false;
+    }
+}
+
+void printRecords(const std::vector<const Incident*>& incidents) {
+    for (const Incident* incident : incidents) {
+        std::cout << '#' << incident->id << " | " << incident->title << " | "
+                  << severityName(incident->severity) << " | " << statusName(incident->status) << '\n';
     }
 }
 
@@ -83,10 +95,7 @@ void listActive(const IncidentDesk& desk) {
     }
 
     std::cout << "Active incidents\n";
-    for (const Incident* incident : incidents) {
-        std::cout << '#' << incident->id << " | " << incident->title << " | "
-                  << severityName(incident->severity) << " | " << statusName(incident->status) << '\n';
-    }
+    printRecords(incidents);
 }
 
 void printNotFound(int id) {
@@ -112,18 +121,18 @@ void findIncident(const IncidentDesk& desk) {
               << "Description: " << incident->description << '\n';
 }
 
-void changeStatus(IncidentDesk& desk) {
+bool changeStatus(IncidentDesk& desk) {
     int id, choice;
     if (!readNumber("Incident ID (positive integer): ", 1, std::numeric_limits<int>::max(), id) ||
         !readNumber("New status (1 Open, 2 In Progress, 3 Resolved): ", 1, 3, choice)) {
-        return;
+        return false;
     }
 
     const Status status = static_cast<Status>(choice);
     switch (desk.changeStatus(id, status)) {
         case StatusChange::Changed:
             std::cout << "Incident #" << id << " marked " << statusName(status) << ".\n";
-            break;
+            return true;
         case StatusChange::NotFound:
             printNotFound(id);
             break;
@@ -134,44 +143,142 @@ void changeStatus(IncidentDesk& desk) {
             std::cout << "Invalid status.\n";
             break;
     }
+    return false;
 }
 
-void undoChange(IncidentDesk& desk) {
+bool undoChange(IncidentDesk& desk) {
     const Incident* incident = desk.undo();
     if (!incident) {
         std::cout << "No status changes to undo.\n";
-        return;
+        return false;
     }
     std::cout << "Restored incident #" << incident->id << " to "
               << statusName(incident->status) << ".\n";
+    return true;
 }
 
-}  // namespace
+void filterIncidents(const IncidentDesk& desk) {
+    int severityChoice, statusChoice;
+    if (!readNumber("Severity (0 All, 1 Critical, 2 High, 3 Medium, 4 Low): ", 0, 4, severityChoice) ||
+        !readNumber("Status (0 All, 1 Open, 2 In Progress, 3 Resolved): ", 0, 3, statusChoice)) {
+        return;
+    }
 
-int main() {
-    IncidentDesk desk;
+    std::optional<Severity> severity;
+    if (severityChoice != 0) {
+        severity = static_cast<Severity>(severityChoice);
+    }
+    std::optional<Status> status;
+    if (statusChoice != 0) {
+        status = static_cast<Status>(statusChoice);
+    }
+    const auto matches = desk.filterRecords(severity, status);
+    if (matches.empty()) {
+        std::cout << "No incidents match those filters.\n";
+        return;
+    }
+    std::cout << "Matching incidents (by ID)\n";
+    printRecords(matches);
+}
+
+void viewSummary(const IncidentDesk& desk) {
+    const auto counts = desk.summary();
+    std::cout << "Incident summary\n"
+              << "Total incidents: " << counts.total() << '\n'
+              << "Open: " << counts.open << '\n'
+              << "In Progress: " << counts.inProgress << '\n'
+              << "Resolved: " << counts.resolved << '\n'
+              << "Active: " << counts.active() << '\n';
+    for (std::size_t index = 0; index < counts.bySeverity.size(); ++index) {
+        std::cout << severityName(static_cast<Severity>(index + 1)) << ": " << counts.bySeverity[index] << '\n';
+    }
+}
+
+bool trySave(const IncidentDesk& desk) {
+    try {
+        saveIncidents(dataPath, desk);
+        std::cout << "Saved incidents to " << dataPath.string() << ".\n";
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "Could not save incidents to " << dataPath.string() << ": " << error.what() << '\n';
+        return false;
+    }
+}
+
+// An empty result returns to the menu. A number ends the session with that exit code.
+std::optional<int> finishSession(const IncidentDesk& desk, bool dirty) {
+    while (dirty && !trySave(desk)) {
+        int choice = 0;
+        while (std::cin && !readNumber("Save failed (1 Retry, 2 Exit without saving, 3 Return to menu): ",
+                                      1, 3, choice)) {
+        }
+        if (!std::cin) {
+            std::cerr << "Input ended with unsaved changes.\n";
+            return 1;
+        }
+        if (choice == 2) {
+            std::cout << "Exited without saving.\n";
+            break;
+        }
+        if (choice == 3) {
+            return std::nullopt;
+        }
+    }
+    std::cout << "\nGoodbye.\n";
+    return 0;
+}
+
+int runTerminal(IncidentDesk& desk) {
     std::cout << "Cyber Incident Desk\n";
-    bool running = true;
-    while (running && std::cin) {
+    bool dirty = false;
+    while (std::cin) {
         std::cout << "\n1. Add incident\n"
                   << "2. List active incidents\n"
                   << "3. Find incident by ID\n"
                   << "4. Change status or resolve\n"
                   << "5. Undo latest status change\n"
-                  << "6. Exit\n";
+                  << "6. Exit\n"
+                  << "7. Filter incidents\n"
+                  << "8. View summary\n"
+                  << "9. Save\n";
 
         int choice;
-        if (!readNumber("Choice (1-6): ", 1, 6, choice)) {
+        if (!readNumber("Choice (1-9): ", 1, 9, choice)) {
             continue;
         }
         switch (choice) {
-            case 1: addIncident(desk); break;
+            case 1:
+                if (addIncident(desk)) dirty = true;
+                break;
             case 2: listActive(desk); break;
             case 3: findIncident(desk); break;
-            case 4: changeStatus(desk); break;
-            case 5: undoChange(desk); break;
-            case 6: running = false; break;
+            case 4:
+                if (changeStatus(desk)) dirty = true;
+                break;
+            case 5:
+                if (undoChange(desk)) dirty = true;
+                break;
+            case 6:
+                if (const auto exitCode = finishSession(desk, dirty)) return *exitCode;
+                break;
+            case 7: filterIncidents(desk); break;
+            case 8: viewSummary(desk); break;
+            case 9:
+                if (trySave(desk)) dirty = false;
+                break;
         }
     }
-    std::cout << "\nGoodbye.\n";
+    return finishSession(desk, dirty).value();
+}
+
+}  // namespace
+
+int main() {
+    try {
+        IncidentDesk desk = loadIncidents(dataPath);
+        return runTerminal(desk);
+    } catch (const std::exception& error) {
+        std::cerr << "Cyber Incident Desk error (" << dataPath.string() << "): " << error.what() << '\n';
+        return 1;
+    }
 }

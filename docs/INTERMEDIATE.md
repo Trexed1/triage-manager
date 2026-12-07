@@ -6,8 +6,12 @@ We proposed a C++17 terminal application to organize fictional incidents. The wo
 
 The prototype uses three data structures from CS 210. A singly linked list keeps active cases in severity order and preserves reporting order within each severity. A hash table stores each report and looks it up by ID, including after resolution. It uses chains for IDs that map to the same bucket. A stack saves the ID and previous status for each successful change so the most recent change can be undone first.
 
-The application compiled successfully. Five groups of automated core tests and the scripted terminal checks passed. The demo placed the Critical report first and kept the two High reports in reporting order. Looking up case 4 showed the expected details. Resolving it removed it from the active list while keeping it searchable. Undo restored case 4 to In Progress and returned it ahead of case 5. The invalid-input and end-of-input checks also passed.
+The application compiled successfully as C++17. All five core test groups and the scripted terminal checks passed, including invalid input and end-of-input. In a sample run, examples/checkpoint-input.txt added five fictional reports. The active list showed IDs 3, 4, 5, 1, and 2 in priority order. Resolving case 4 left IDs 3, 5, 1, and 2 on the active list. Looking up case 4 printed "Status: Resolved". Undo printed "Restored incident #4 to In Progress." and returned case 4 ahead of case 5. The replay command and observed output are in examples/README.md.
 
-The working prototype and tests are complete locally. We still need to publish the checkpoint and confirm the Canvas submission details. For the final project, we plan to review the code together, test more cases, and prepare the presentation, report, and demo video. Possible extensions include saving and loading cases, filtering, and summary statistics.
+The working prototype and tests are complete locally. The README lists completed work, remaining work, and known issues, along with build and test instructions. For the final project, we plan to review the code together, test more cases, and prepare the presentation, report, and demo video. Possible extensions include saving and loading cases, filtering, and summary statistics.
 
 The project repository is https://github.com/Trexed1/triage-manager.
+
+Terminal screenshot showing the menu and the confirmation after adding incident #1.
+
+![Cyber Incident Desk terminal menu and Added incident #1 confirmation](<User attachment.png>)

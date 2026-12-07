@@ -2,10 +2,11 @@
 
 - Work only on the requested milestone. Keep changes within this project and preserve unrelated work, including the separate CS 240 File Integrity Checker.
 - At the start of each task or session, read `HANDOFF.md`, `README.md`, and `docs/PLAN.md`, then inspect the relevant implementation files.
-- Use straightforward C++17 that both students can explain. Keep incident operations and data structures separate from terminal input and output. Use fictional incident data.
+- Use straightforward C++17 that both students can explain. Keep incident operations and data structures separate from terminal input, output, and persistence. Use fictional incident data.
 - Implement and meaningfully use a custom linked list, hash table, and stack for the prototype. The linked list orders active incidents, the hash table looks up records by ID, and the stack supports undo. Do not use `std::list`, `std::unordered_map`, or `std::stack` for those core implementations.
 - Explain important operations, ownership, invariants, and time complexity. Distinguish expected or average hash lookup costs from worst-case costs, and state the assumptions behind any expected cost.
 - Build and run meaningful checks after implementation changes. Report what ran, the results, and which checks were skipped and why. Keep the README build instructions and implemented-versus-planned status accurate.
+- Run persistence tests and demos in isolated working directories. Preserve existing local session files and committed demo inputs.
 - Update `HANDOFF.md` after every task involving project changes, including partial work or blockers. Record actual checks and keep about five recent entries as work accumulates.
 - Distinguish completion of setup from completion of the build checkpoint in status documents. Base submission claims on verified behavior and confirmed Canvas requirements.
 

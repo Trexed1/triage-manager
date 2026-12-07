@@ -1,6 +1,6 @@
 # Project plan
 
-Milestones 0 and 1 are complete locally. The verified prototype uses three custom data structures through the terminal menu. Partner review and Canvas submission are separate steps that remain open.
+The final application, tests, and reproducible demonstration are complete locally. Tyler Rex and James Clarke still need to review the finished code, rehearse the demo, and prepare the final submission materials.
 
 ## Milestone 0 — Buildable setup
 
@@ -13,24 +13,24 @@ Milestones 0 and 1 are complete locally. The verified prototype uses three custo
 - Added `tests/core_tests.cpp`, `tests/terminal_flow.py`, and `examples/checkpoint-input.txt`. `./build/core_tests` passed five test groups. `python3 tests/terminal_flow.py ./build/cyber_incident_desk` passed the demo, invalid-input, and end-of-input checks. The scripted demo ran to completion. Both test suites also passed with UndefinedBehaviorSanitizer. The core tests and demo ran under Guard Malloc. See [HANDOFF.md](../HANDOFF.md) for the commands and the AddressSanitizer and leak-check limitations.
 - Updated `README.md` with verified build and test steps, `docs/INTERMEDIATE.md` with the checkpoint summary, and `examples/README.md` with the demo and observed output. Confirm Canvas submission steps and follow the manual Git workflow when publishing the checkpoint.
 
-## Milestone 2 — Core functionality and robustness
+## Milestone 2 — Final application and robustness
 
-- Review the checkpoint with both partners, address issues they find, and complete any remaining agreed core behavior. Start by running the provided demo and reviewing how `IncidentDesk` updates the three structures.
-- Preserve the verified behavior for malformed IDs, unchanged status requests, and empty structures. Extend the checks where review identifies gaps.
-- Review ownership, unique active-list membership, and consistency across repeated undo. Retry AddressSanitizer and leak detection on a toolchain where they can start and inspect the process.
+- Preserved the owning hash table, active linked list, and undo stack from the checkpoint. Added versioned save and load, two-criterion filtering, and summary counts.
+- Verified that saves preserve session undo, that loads rebuild the active list, and that failed saves preserve the previous file. Startup rejects invalid data before opening the terminal menu.
+- Checked EOF, invalid input, empty datasets, and malformed files. Both final suites passed with UndefinedBehaviorSanitizer. The local AddressSanitizer runtime failed to start even a minimal program. [Verification log](../HANDOFF.md#final-verification)
 
 ## Milestone 3 — Verification and reproducible demonstration
 
-- Reproduce the documented build, tests, and demo from a fresh checkout. The checkpoint checks already cover severity and reporting order, successful and unsuccessful ID searches, resolution, undo, and empty structures.
-- Both partners reproduce the demonstration, review the core implementation, and practice explaining each structure, its invariants, and its operation costs.
+- Verified the documented build, test commands, and two-session demo locally. The replay starts with a fresh working directory and demonstrates ordering, lookup, resolution, undo, filtering, counts, saving, and restart. [Demo walkthrough](../examples/README.md)
+- Both partners still need to reproduce the demo and review the implementation, including ownership, list membership, and operation costs.
 
 ## Milestone 4 — Final documentation and submission
 
-- Finish the README and source documentation, and verify that the GitHub repository contains the source, examples, and build and run instructions.
+- Review the completed README and later verify the published repository contains the final source, examples, and build and run instructions.
 - Prepare a five-slide presentation, a five-page PDF report using the project formatting rules, and a video lasting at most five minutes.
 - Confirm Canvas requirements, exact deadlines and cutoff times, and the submission steps for each student. December 11 was reported in lecture as the final deadline and awaits Canvas confirmation.
 
-## Implemented prototype design
+## Implemented design
 
 Each incident has a unique numeric ID, a short title, an affected device or IP stored as text, a severity, a status, and a short description or evidence note. Severity is Critical, High, Medium, or Low. Status is Open, In Progress, or Resolved. A new incident starts Open. Use fictional records and assign IDs in increasing reporting order so the ID also gives a stable tie-breaker.
 
@@ -40,13 +40,12 @@ Order active incidents by severity from Critical through Low, then by ascending 
 
 `IncidentDesk::changeStatus` validates a request before applying it and pushing an undo entry. Missing IDs, invalid status choices, and unchanged status leave the stack as it was. `IncidentDesk::undo` reads the top entry, restores the prior status and list membership, and then pops the entry. Successful changes undo in reverse order.
 
-For `a` active incidents, ordered list insertion, removal by ID, and listing take O(a) time in the worst case. Listing returns a vector of pointers using O(a) temporary space. The hash table prepends new nodes in O(1) because the desk supplies unique IDs. With `n` records and `b` buckets, a lookup takes expected O(1 + n/b) with well-distributed IDs and worst-case O(n) if all records collide. Expected O(1) requires bounded load. The fixed bucket count here means average chains grow with the record count. Stack push, top, and pop take O(1). A status change or undo also needs a lookup and any applicable list update. An add also needs an ordered list insertion.
+`loadIncidents` parses a versioned record file and constructs a desk from the validated dataset. The constructor imports records by ascending ID, rebuilds the active list, and leaves the undo stack empty. `saveIncidents` serializes current records to a temporary file beside the destination and replaces the previous save after writing and closing succeed.
 
-## Optional extensions
-
-Saving and loading, filtering, summary statistics, and extra categories can be considered after the core work. Keep the prototype focused on an in-memory terminal workflow with fictional records.
+`filterRecords` returns matching records in ID order, including resolved records when selected. `summary` counts current statuses and severities from the hash table. Both are read-only operations. [Operation costs](../README.md#data-structures-and-operation-costs)
 
 ## Recent work
 
+- 2026-12-06 — Finished persistence, filters, and summary counts, and verified the final two-session demo.
 - 2026-12-06 — Implemented the checkpoint, ran the core and terminal checks, and documented the demo and verification limits.
 - 2026-12-05 — Completed the buildable starter and project planning documents.
