@@ -21,6 +21,25 @@ IncidentTable::~IncidentTable() {
     }
 }
 
+const char* severityName(Severity severity) {
+    switch (severity) {
+        case Severity::Critical: return "Critical";
+        case Severity::High: return "High";
+        case Severity::Medium: return "Medium";
+        case Severity::Low: return "Low";
+    }
+    return "Unknown";
+}
+
+const char* statusName(Status status) {
+    switch (status) {
+        case Status::Open: return "Open";
+        case Status::InProgress: return "In Progress";
+        case Status::Resolved: return "Resolved";
+    }
+    return "Unknown";
+}
+
 IncidentTable::IncidentTable() : buckets_(initialBuckets) {}
 
 Incident& IncidentTable::insert(Incident incident) {

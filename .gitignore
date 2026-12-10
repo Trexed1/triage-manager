@@ -1,9 +1,10 @@
 /build/
 /a.out
 
-# Local incident sessions
+# Local incident sessions and the working copy of the sample network
 incidents.txt
 incidents.txt.tmp.*
+/network.txt
 
 # Compiler artifacts
 *.o

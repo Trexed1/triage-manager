@@ -81,6 +81,7 @@ public:
     std::size_t deviceCount() const { return names_.size(); }
     std::size_t linkCount() const { return linkCount_; }
     bool contains(const std::string& device) const { return indexOf(device) >= 0; }
+    const std::vector<std::string>& devices() const { return names_; }  // Sorted A-Z.
 
     // Breadth-first search: every device within maxHops links of start, in BFS order, with its
     // hop count. Empty if start is not on the map. O(V + E).

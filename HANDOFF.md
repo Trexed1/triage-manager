@@ -4,7 +4,7 @@ For a new chat, start with the [full LLM handoff](docs/LLM_HANDOFF.md). It inclu
 
 ## Current status
 
-**December 9 update.** Tyler supplied the CS 210 chapter list and asked to cover every chapter except Chapter 11 now. The chapter-coverage extension is implemented and verified locally. It is not committed or published: Tyler still needs to create a feature branch, commit, review, and push. The Assignment 13 Canvas draft and PDF still describe published commit `8f76269`. [Chapter coverage verification](#chapter-structures-verification)
+**December 10 update.** The chapter-coverage extension (Chapters 1–10) and a local browser dashboard are implemented and verified locally. The Assignment 13 Canvas post and one-page PDF were regenerated for this version and name tag `assignment13` as the submitted version. Nothing is committed yet. Tyler asked to commit directly on `main` with no feature branch for this work. The tag does not exist until Tyler creates and pushes it, so check the tag link before posting. [Dashboard and submission verification](#dashboard-and-submission-verification) · [Chapter coverage verification](#chapter-structures-verification)
 
 The final Cyber Incident Desk application, tests, and replay are complete and verified locally. The application preserves the checkpoint behavior and adds persistence, filtering, and summary statistics. Tyler Rex and James Clarke still need to review the implementation, rehearse the demo, and prepare the final presentation, five-page report, video, and submission. The current task was local implementation and verification.
 
@@ -59,6 +59,21 @@ printf '%s\n' 'int main() {}' | clang++ -std=c++17 -fsanitize=address -x c++ - -
 
 The probe compiled but aborted at runtime in `sanitizer_malloc_mac.inc:189` with exit status 134. AddressSanitizer testing of the application could not proceed on this host. Final verification used the local macOS build.
 
+## Dashboard and submission verification
+
+What changed on December 10: `src/dashboard.cpp` is a second front end that loads the same files and calls `IncidentDesk` and `NetworkMap`. `src/web_server.h` and `.cpp` provide a small single-threaded HTTP server bound to 127.0.0.1. It checks the Host header and requires an `X-Dashboard` header on POST requests. `dashboard/index.html` is the page. The dashboard saves after every successful change. `severityName` and `statusName` moved from `main.cpp` into the core so both front ends share them, and `NetworkMap::devices()` was added. `tests/dashboard_flow.py` starts the real dashboard on a free port in temporary folders.
+
+```sh
+clang++ -std=c++17 -Wall -Wextra -Wpedantic src/dashboard.cpp src/web_server.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/incident_storage.cpp -o build/incident_dashboard
+python3 tests/dashboard_flow.py ./build/incident_dashboard
+```
+
+All three programs built without warnings. The suites reported `13 core test groups passed.`, `8 terminal test groups passed.`, and `2 dashboard test groups passed.` The same three suites passed with UndefinedBehaviorSanitizer builds of all three programs. The dashboard tests covered every route, the demo order, undo, filters, blast radius, the cost-6 path, invalid input, a refused POST without the header, a refused foreign Host, unknown paths and methods, special characters, saving and restart with empty undo, a missing network, and a rejected network file.
+
+The page was also driven in headless Chrome through the DevTools protocol using a copy of the demo data. Opening `#3`, blast radius, resolve, undo, add, filter, cheapest path, and find-missing all showed the expected results, with no JavaScript errors. An added title containing `<b>` displayed as plain text. Screenshots were inspected for layout. The documented two-session replay still matched the guide.
+
+The Canvas post `docs/Assignment13_Canvas_Post.html` was generated from the current files. It parsed as HTML, and all 21 embedded files matched the files on disk exactly. `docs/Rex_Tyler_Assignment13.pdf` was rendered with Chrome and checked: one Letter page, only embedded Times New Roman 12 pt, one-inch margins, black on white, no headers or footers, no clipping. Links go to the repository and `tree/assignment13`. Its code excerpt is `DeviceIndex::rotateRight`, copied exactly from the source.
+
 ## Chapter structures verification
 
 What changed: `IncidentTable` now resizes into `2b + 1` buckets before its load factor would pass 0.75. Our own merge sort replaces both `std::sort` calls. `DeviceIndex` is an AVL tree of device names with incident IDs. `NetworkMap` is a weighted adjacency-list graph that uses binary search to turn device names into vertex numbers, `VertexQueue` for breadth-first search, and `MinHeap` for Dijkstra's algorithm. Menu options `10` through `12` use them. The save format is unchanged. `examples/network.txt` is the fictional sample map.
@@ -97,8 +112,7 @@ The final build and test commands above were rerun against the matching source. 
 
 ## Recent work
 
+- 2026-12-10 — Added the local browser dashboard and its tests, and regenerated the Assignment 13 Canvas post and one-page PDF for tag `assignment13`. Verified all suites, UBSan, a headless browser run, and the demo. Not yet committed.
 - 2026-12-09 — Added one feature for each CS 210 chapter from 1 through 10 (rehashing, merge sort, binary search, AVL device index, queue, heap, network graph with BFS and Dijkstra). Verified with 13 core and 8 terminal groups, UBSan, and both replays. Not yet committed.
 - 2026-12-09 — Prepared the Assignment 13 Canvas draft and one-page PDF, verified the source and test evidence, and saved a full handoff for a new LLM session.
 - 2026-12-06 — Completed final persistence, filtering, summary counts, tests, and a two-session demo.
-- 2026-12-06 — Added the student-supplied terminal screenshot to the intermediate PDF and verified the rendered layout.
-- 2026-12-06 — Updated the intermediate PDF and draft with observed sample results.
