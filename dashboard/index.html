@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber Incident Desk</title>
+<style>
+  /* ---------- Layout and colors ---------- */
+  :root {
+    --page: #f4f6f8; --card: #ffffff; --ink: #1d2733; --muted: #5d6b7a; --line: #dde3ea;
+    --accent: #2459a8; --critical: #b42318; --high: #c4570c; --medium: #946200; --low: #3d6b35;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         background: var(--page); color: var(--ink); }
+  header { padding: 18px 28px; background: var(--ink); color: #fff; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 2px 0 0; color: #c5d0dc; }
+  main { padding: 20px 28px 40px; display: grid; gap: 18px; grid-template-columns: 1fr 1fr; max-width: 1400px; }
+  .wide { grid-column: 1 / -1; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+  .card h2 { margin: 0; font-size: 17px; }
+  .structure { margin: 2px 0 12px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- Summary tiles ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .tile { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  .tile .value { font-size: 24px; font-weight: 600; }
+  .tile .label { color: var(--muted); font-size: 13px; }
+
+  /* ---------- Tables, forms, buttons ---------- */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  tbody tr.clickable { cursor: pointer; }
+  tbody tr.clickable:hover { background: #eef3fa; }
+  tbody tr.selected { background: #dfe9f7; }
+  .empty { color: var(--muted); padding: 10px 0; }
+  .sev-Critical { color: var(--critical); font-weight: 600; }
+  .sev-High { color: var(--high); font-weight: 600; }
+  .sev-Medium { color: var(--medium); }
+  .sev-Low { color: var(--low); }
+
+  form, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); gap: 3px; }
+  input, select { font: inherit; padding: 6px 8px; border: 1px solid #b9c4d0; border-radius: 5px; background: #fff; }
+  input.long { width: 260px; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 5px;
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: #fff; color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 12px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .result { margin-top: 12px; }
+  .path { font-weight: 600; }
+
+  #message { position: fixed; right: 24px; bottom: 24px; max-width: 420px; padding: 10px 16px;
+             border-radius: 6px; color: #fff; background: var(--ink); display: none; }
+  #message.error { background: var(--critical); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cyber Incident Desk</h1>
+  <p>Local dashboard for fictional incidents. Changes save to incidents.txt automatically.</p>
+</header>
+
+<main>
+  <!-- Summary counts come from one scan of the hash table. -->
+  <section class="card wide">
+    <h2>Summary</h2>
+    <p class="structure">Counted from the hash table (Chapter 6)</p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <!-- Active queue: the linked list, in priority order. -->
+  <section class="card">
+    <div class="row" style="justify-content: space-between">
+      <div>
+        <h2>Active queue</h2>
+        <p class="structure">Sorted singly linked list (Chapter 4): severity first, then oldest ID</p>
+      </div>
+      <button class="secondary" id="undo-button" title="Undo stack (Chapter 5)">Undo last change</button>
+    </div>
+    <div id="active"></div>
+  </section>
+
+  <!-- Details of one incident: hash lookup, status changes, blast radius. -->
+  <section class="card">
+    <h2>Incident details</h2>
+    <p class="structure">Find by ID uses the hash table. Status changes push onto the undo stack.</p>
+    <form id="find-form">
+      <label>Incident ID <input name="id" type="number" min="1" required style="width: 110px"></label>
+      <button>Find</button>
+    </form>
+    <div id="details" class="result"><p class="empty">Click a row or enter an ID.</p></div>
+  </section>
+
+  <!-- Add a new incident. -->
+  <section class="card">
+    <h2>Add incident</h2>
+    <p class="structure">Stored in the hash table, the AVL device tree, and (while active) the linked list</p>
+    <form id="add-form">
+      <label>Title <input class="long" name="title" required></label>
+      <label>Device or IP <input name="device" required list="network-devices"></label>
+      <label>Severity
+        <select name="severity">
+          <option value="1">Critical</option><option value="2" selected>High</option>
+          <option value="3">Medium</option><option value="4">Low</option>
+        </select>
+      </label>
+      <label>Evidence note <input class="long" name="description" required></label>
+      <button>Add</button>
+    </form>
+    <datalist id="network-devices"></datalist>
+  </section>
+
+  <!-- Filter every record, including resolved ones. -->
+  <section class="card">
+    <h2>Filter all incidents</h2>
+    <p class="structure">Scans the hash table, then sorts by ID with our merge sort (Chapter 3)</p>
+    <form id="filter-form">
+      <label>Severity
+        <select name="severity">
+          <option value="0">All</option><option value="1">Critical</option><option value="2">High</option>
+          <option value="3">Medium</option><option value="4">Low</option>
+        </select>
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="0">All</option><option value="1">Open</option>
+          <option value="2">In Progress</option><option value="3">Resolved</option>
+        </select>
+      </label>
+      <button>Filter</button>
+    </form>
+    <div id="filtered" class="result"></div>
+  </section>
+
+  <!-- Devices A-Z from the AVL tree. -->
+  <section class="card">
+    <h2>Incidents by device</h2>
+    <p class="structure" id="device-caption">AVL tree inorder traversal (Chapters 7 and 8)</p>
+    <div id="devices"></div>
+  </section>
+
+  <!-- Cheapest path on the network graph. -->
+  <section class="card">
+    <h2>Cheapest path</h2>
+    <p class="structure">Network graph (Chapter 10) searched with Dijkstra's algorithm and our min-heap (Chapter 9)</p>
+    <form id="path-form">
+      <label>Start device <select name="from" class="network-select"></select></label>
+      <label>Target device <select name="to" class="network-select"></select></label>
+      <button>Find path</button>
+    </form>
+    <div id="path" class="result"></div>
+  </section>
+</main>
+
+<div id="message"></div>
+
+<script>
+// ---------- Talking to the C++ server ----------
+
+// GET when there is no form, POST when there is. The X-Dashboard header tells the server
+// the change really came from this page.
+async function api(address, form) {
+  const options = form
+    ? { method: "POST", headers: { "X-Dashboard": "1" }, body: new URLSearchParams(form) }
+    : {};
+  const response = await fetch(address, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  if (data.saved === false) showMessage("Change applied but not saved: " + data.saveError, true);
+  return data;
+}
+
+function query(form) {
+  return new URLSearchParams(new FormData(form)).toString();
+}
+
+// ---------- Small helpers for building the page safely ----------
+// textContent never interprets text as HTML, so incident text cannot break the page.
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function idList(ids) {
+  return ids.map(id => "#" + id).join(", ");
+}
+
+function incidentTable(incidents, emptyText) {
+  if (incidents.length === 0) return element("p", emptyText, "empty");
+  const table = element("table");
+  const head = table.createTHead().insertRow();
+  for (const name of ["ID", "Title", "Device", "Severity", "Status"]) head.append(element("th", name));
+  const body = table.createTBody();
+  for (const incident of incidents) {
+    const row = body.insertRow();
+    row.className = "clickable" + (incident.id === selectedId ? " selected" : "");
+    row.append(element("td", "#" + incident.id), element("td", incident.title), element("td", incident.device),
+               element("td", incident.severity, "sev-" + incident.severity), element("td", incident.status));
+    row.addEventListener("click", () => showIncident(incident.id));
+  }
+  return table;
+}
+
+let messageTimer;
+function showMessage(text, isError) {
+  const box = document.getElementById("message");
+  box.textContent = text;
+  box.className = isError ? "error" : "";
+  box.style.display = "block";
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => (box.style.display = "none"), 4000);
+}
+
+// Runs an action and shows any error from the server as a message.
+async function attempt(action) {
+  try {
+    await action();
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+}
+
+// ---------- Drawing each panel ----------
+
+let selectedId = null;
+
+async function refresh() {
+  const state = await api("/api/state");
+  const s = state.summary;
+
+  const tiles = document.getElementById("tiles");
+  tiles.replaceChildren();
+  const counts = [["Total", s.total], ["Active", s.active], ["Open", s.open], ["In Progress", s.inProgress],
+                  ["Resolved", s.resolved], ["Critical", s.critical], ["High", s.high], ["Medium", s.medium],
+                  ["Low", s.low], ["Load factor, " + s.buckets + " buckets", s.loadFactor.toFixed(2)]];
+  for (const [label, value] of counts) {
+    const tile = element("div", undefined, "tile");
+    tile.append(element("div", String(value), "value"), element("div", label, "label"));
+    tiles.append(tile);
+  }
+
+  document.getElementById("active").replaceChildren(incidentTable(state.active, "No active incidents."));
+
+  const devices = document.getElementById("devices");
+  document.getElementById("device-caption").textContent =
+    "AVL tree inorder traversal (Chapters 7 and 8): " + state.devices.length +
+    " devices, tree height " + state.deviceTreeHeight;
+  if (state.devices.length === 0) {
+    devices.replaceChildren(element("p", "No incidents recorded.", "empty"));
+  } else {
+    const table = element("table");
+    const head = table.createTHead().insertRow();
+    head.append(element("th", "Device"), element("th", "Incidents"));
+    const body = table.createTBody();
+    for (const entry of state.devices) {
+      const row = body.insertRow();
+      row.append(element("td", entry.device), element("td", idList(entry.ids)));
+    }
+    devices.replaceChildren(table);
+  }
+
+  // Fill the device pickers once; the network map never changes while the program runs.
+  const pickers = document.querySelectorAll(".network-select");
+  if (pickers[0].options.length === 0) {
+    for (const picker of pickers) {
+      for (const name of state.network) picker.append(new Option(name, name));
+    }
+    // Start with two different devices: the first and the last name A-Z.
+    if (state.network.length > 1) pickers[1].value = state.network[state.network.length - 1];
+    const suggestions = document.getElementById("network-devices");
+    for (const name of state.network) suggestions.append(new Option(name));
+    if (state.network.length === 0) {
+      document.getElementById("path").replaceChildren(
+        element("p", "No network map loaded. Place network.txt in the working directory and restart.", "empty"));
+    }
+  }
+
+  if (selectedId !== null) await showIncident(selectedId, true);
+}
+
+async function showIncident(id, quiet) {
+  const panel = document.getElementById("details");
+  let incident;
+  try {
+    incident = (await api("/api/incident?id=" + encodeURIComponent(id))).incident;
+  } catch (error) {
+    if (!quiet) showMessage(error.message, true);
+    return;
+  }
+  selectedId = incident.id;
+  document.querySelectorAll("tr.selected").forEach(row => row.classList.remove("selected"));
+
+  const facts = element("dl");
+  for (const [label, value, className] of [
+      ["ID", "#" + incident.id], ["Title", incident.title], ["Device", incident.device],
+      ["Severity", incident.severity, "sev-" + incident.severity], ["Status", incident.status],
+      ["Evidence", incident.description]]) {
+    facts.append(element("dt", label), element("dd", value, className));
+  }
+
+  // One button per status. The current status is disabled.
+  const statusRow = element("div", undefined, "row");
+  statusRow.append(element("span", "Set status:"));
+  [["Open", 1], ["In Progress", 2], ["Resolved", 3]].forEach(([name, value]) => {
+    const button = element("button", name, "secondary");
+    button.disabled = incident.statusLevel === value;
+    button.addEventListener("click", () => attempt(async () => {
+      await api("/api/status", { id: incident.id, status: value });
+      showMessage("Incident #" + incident.id + " marked " + name + ".");
+      await refresh();
+    }));
+    statusRow.append(button);
+  });
+
+  // Blast radius: breadth-first search on the graph with our queue.
+  const blastTitle = element("h2", "Blast radius");
+  blastTitle.style.marginTop = "18px";
+  const blastNote = element("p", "Breadth-first search (Chapter 10) with our linked queue (Chapter 5). " +
+                                 "Binary search (Chapter 2) finds the device in the graph.", "structure");
+  const hops = element("select");
+  for (let count = 1; count <= 5; count++) hops.append(new Option(count + (count === 1 ? " hop" : " hops"), count));
+  hops.value = "2";
+  const blastButton = element("button", "Show blast radius");
+  const blastResult = element("div", undefined, "result");
+  blastButton.addEventListener("click", () => attempt(async () => {
+    const data = await api("/api/blast?id=" + incident.id + "&hops=" + hops.value);
+    const table = element("table");
+    const head = table.createTHead().insertRow();
+    head.append(element("th", "Hops"), element("th", "Device"), element("th", "Active incidents"));
+    const body = table.createTBody();
+    for (const reached of data.devices) {
+      const row = body.insertRow();
+      row.append(element("td", String(reached.hops)), element("td", reached.device),
+                 element("td", reached.active.length ? idList(reached.active) : "none"));
+    }
+    blastResult.replaceChildren(table);
+  }));
+  const blastRow = element("div", undefined, "row");
+  blastRow.append(hops, blastButton);
+
+  panel.replaceChildren(facts, statusRow, blastTitle, blastNote, blastRow, blastResult);
+  refreshSelectionHighlight();
+}
+
+function refreshSelectionHighlight() {
+  document.querySelectorAll("#active tbody tr, #filtered tbody tr").forEach(row => {
+    row.classList.toggle("selected", row.cells[0].textContent === "#" + selectedId);
+  });
+}
+
+// ---------- Buttons and forms ----------
+
+document.getElementById("undo-button").addEventListener("click", () => attempt(async () => {
+  const data = await api("/api/undo", {});
+  showMessage("Restored incident #" + data.incident.id + " to " + data.incident.status + ".");
+  selectedId = data.incident.id;
+  await refresh();
+}));
+
+document.getElementById("find-form").addEventListener("submit", event => {
+  event.preventDefault();
+  showIncident(new FormData(event.target).get("id"));
+});
+
+document.getElementById("add-form").addEventListener("submit", event => {
+  event.preventDefault();
+  attempt(async () => {
+    const data = await api("/api/add", new FormData(event.target));
+    showMessage("Added incident #" + data.incident.id + ".");
+    event.target.reset();
+    selectedId = data.incident.id;
+    await refresh();
+  });
+});
+
+document.getElementById("filter-form").addEventListener("submit", event => {
+  event.preventDefault();
+  attempt(async () => {
+    const data = await api("/api/filter?" + query(event.target));
+    document.getElementById("filtered").replaceChildren(
+      incidentTable(data.incidents, "No incidents match those filters."));
+  });
+});
+
+document.getElementById("path-form").addEventListener("submit", event => {
+  event.preventDefault();
+  attempt(async () => {
+    const data = await api("/api/path?" + query(event.target));
+    const links = data.devices.length - 1;
+    const result = element("p");
+    result.append(element("span", "Cost " + data.cost + ", " + links + (links === 1 ? " link: " : " links: ")),
+                  element("span", data.devices.join(" → "), "path"));
+    document.getElementById("path").replaceChildren(result);
+  });
+});
+
+// Opening the page as http://127.0.0.1:8080/#3 shows incident 3 right away.
+attempt(async () => {
+  await refresh();
+  const linked = Number(location.hash.slice(1));
+  if (linked > 0) await showIncident(linked);
+});
+</script>
+</body>
+</html>

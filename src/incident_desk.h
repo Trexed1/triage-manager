@@ -23,6 +23,9 @@ struct Incident {
 };
 
 bool hasRequiredText(const std::string& text);
+// Display names shared by the terminal menu and the dashboard.
+const char* severityName(Severity severity);
+const char* statusName(Status status);
 
 // Separate-chaining hash table keyed by incident ID. It owns every record for the whole session.
 class IncidentTable {

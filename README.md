@@ -13,6 +13,7 @@ Cyber Incident Desk is a C++17 terminal application for tracking fictional cyber
 - List every device A–Z with the IDs of its incidents (option `10`).
 - Show the blast radius of an incident (option `11`): every device within 1 to 5 network links of the incident's device, with the active incidents on each one.
 - Find the cheapest path between two devices on the network map (option `12`), where each link has a fictional cost.
+- Use the same features from a local browser dashboard instead of the terminal menu. [Dashboard](#dashboard)
 
 The historical intermediate proposal describes the earlier in-memory version. [Intermediate checkpoint](docs/INTERMEDIATE.md)
 
@@ -27,6 +28,46 @@ clang++ -std=c++17 -Wall -Wextra -Wpedantic src/main.cpp src/incident_desk.cpp s
 ```
 
 Verified on arm64 macOS 27.2.1 with Apple clang 16.0.0 and Python 3.14.0. The build uses C++17 and POSIX temporary-file functions. Choices `6` through `12` are Exit, Filter, View Summary, Save, List incidents by device, Blast radius, and Cheapest path. Options `11` and `12` need a `network.txt` in the working directory. Copy the sample with `cp examples/network.txt .` before starting the program.
+
+## Dashboard
+
+The dashboard is a second front end for the same C++ core. `build/incident_dashboard` loads `incidents.txt` and `network.txt` from the working directory, starts a small web server that only this computer can reach, and opens the page in your browser. No extra libraries are needed.
+
+```sh
+clang++ -std=c++17 -Wall -Wextra -Wpedantic src/dashboard.cpp src/web_server.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/incident_storage.cpp -o build/incident_dashboard
+cp examples/network.txt .
+./build/incident_dashboard
+```
+
+The page is at `http://127.0.0.1:8080/`. To use another port, run `./build/incident_dashboard 8081`. Adding `#3` to the address opens incident 3 directly. Press `Ctrl+C` in the terminal to stop the server.
+
+| Panel | What it does | Structure behind it |
+|---|---|---|
+| Summary | Counts by status and severity, plus the load factor | Hash table scan |
+| Active queue | Open and In Progress cases in priority order; Undo button | Linked list; stack |
+| Incident details | Find by ID, change status, blast radius | Hash table; stack; graph BFS with the queue and binary search |
+| Add incident | New report | Hash table, AVL tree, linked list |
+| Filter all incidents | Any severity and status, including Resolved | Hash table scan and merge sort |
+| Incidents by device | Devices A–Z with their incidents and the tree height | AVL inorder traversal |
+| Cheapest path | Lowest-cost route between two devices | Graph, Dijkstra, min-heap |
+
+The dashboard saves `incidents.txt` after every successful change, so stopping it never loses records. Undo history lasts until the dashboard stops, as in the terminal app. Run only one program at a time against the same `incidents.txt`, or one program's save can overwrite the other's.
+
+`src/web_server.cpp` handles one request at a time, which keeps the data free of threading problems. It accepts only connections from this computer, requests addressed to `127.0.0.1` or `localhost`, and changes sent with the page's `X-Dashboard` header. Other websites open in the browser cannot add that header, so they cannot change incidents.
+
+## Project files
+
+| File | Role |
+|---|---|
+| `src/incident_desk.h`, `.cpp` | Core: incident record, hash table, linked list, undo stack, and `IncidentDesk`, which keeps them consistent |
+| `src/device_index.h`, `.cpp` | AVL tree of devices and their incident IDs |
+| `src/network_map.h`, `.cpp` | Queue, min-heap, network graph with BFS and Dijkstra, and blast radius |
+| `src/algorithms.h` | Merge sort and binary search |
+| `src/incident_storage.h`, `.cpp` | Loading and saving `incidents.txt`; loading `network.txt` |
+| `src/main.cpp` | Terminal menu |
+| `src/dashboard.cpp`, `src/web_server.h`, `.cpp`, `dashboard/index.html` | Browser dashboard: routes that call the core, the small HTTP server, and the page |
+| `tests/` | Core tests in C++, and terminal and dashboard tests in Python that run the real programs |
+| `examples/` | Demo inputs, the sample network, and the demo guide |
 
 ## Local session file
 
@@ -62,9 +103,10 @@ Run these from the project root after building the application. The terminal sui
 clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/core_tests.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp -o build/core_tests
 ./build/core_tests
 python3 tests/terminal_flow.py ./build/cyber_incident_desk
+python3 tests/dashboard_flow.py ./build/incident_dashboard
 ```
 
-All 13 core test groups and 8 terminal test groups passed, including a restart, a save failure, and the network options. The UndefinedBehaviorSanitizer builds passed the same checks. [Verification log](HANDOFF.md#chapter-structures-verification)
+All 13 core test groups, 8 terminal test groups, and 2 dashboard test groups passed, including a restart, a save failure, the network options, and the dashboard's safety checks. The UndefinedBehaviorSanitizer builds passed the same checks. [Verification log](HANDOFF.md#chapter-structures-verification)
 
 ## Data structures and operation costs
 

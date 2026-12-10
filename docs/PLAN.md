@@ -38,6 +38,12 @@ The final application, tests, and reproducible demonstration are complete locall
 - Verified with 13 core test groups, 8 terminal test groups, both UndefinedBehaviorSanitizer builds, the documented two-session demo, and the checkpoint replay. [Verification log](../HANDOFF.md#chapter-structures-verification)
 - Remaining: Tyler runs Git to put the work on a feature branch, reviews it, and publishes it. The Assignment 13 Canvas draft and PDF still describe published commit `8f76269` and need updating if the post should show this version. Both partners need to learn and rehearse the new structures.
 
+## Milestone 6 — Dashboard and Assignment 13 package
+
+- Added a local browser dashboard (`src/dashboard.cpp`, `src/web_server.*`, `dashboard/index.html`) that uses the same core as the terminal menu, with `tests/dashboard_flow.py`.
+- Regenerated the Assignment 13 Canvas post with all current source and the one-page PDF. Both name tag `assignment13` as the submitted version.
+- Remaining: Tyler commits on `main`, creates and pushes tag `assignment13`, checks the tag link, posts to Canvas with the PDF, and writes two peer replies. Then the final presentation, report, and video.
+
 ## Implemented design
 
 Each incident has a unique numeric ID, a short title, an affected device or IP stored as text, a severity, a status, and a short description or evidence note. Severity is Critical, High, Medium, or Low. Status is Open, In Progress, or Resolved. A new incident starts Open. Use fictional records and assign IDs in increasing reporting order so the ID also gives a stable tie-breaker.
@@ -54,6 +60,7 @@ Order active incidents by severity from Critical through Low, then by ascending 
 
 ## Recent work
 
+- 2026-12-10 — Added the local dashboard and regenerated the Assignment 13 post and PDF.
 - 2026-12-09 — Added the chapter-coverage extension (rehashing, merge sort, binary search, AVL device index, queue, heap, and network graph) and verified it locally.
 - 2026-12-06 — Finished persistence, filters, and summary counts, and verified the final two-session demo.
 - 2026-12-06 — Implemented the checkpoint, ran the core and terminal checks, and documented the demo and verification limits.
