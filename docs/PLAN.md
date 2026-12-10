@@ -1,6 +1,6 @@
 # Project plan
 
-The final application, tests, and reproducible demonstration are complete locally. Tyler Rex and James Clarke still need to review the finished code, rehearse the demo, and prepare the final submission materials.
+The final application, tests, and reproducible demonstration are complete locally. A chapter-coverage extension (Milestone 5) adds one meaningful use for each course chapter from 1 through 10 and is verified locally but not yet committed or published. Tyler Rex and James Clarke still need to review the finished code, rehearse the demo, and prepare the final submission materials.
 
 ## Milestone 0 — Buildable setup
 
@@ -30,6 +30,14 @@ The final application, tests, and reproducible demonstration are complete locall
 - Prepare a five-slide presentation, a five-page PDF report using the project formatting rules, and a video lasting at most five minutes.
 - Confirm Canvas requirements, exact deadlines and cutoff times, and the submission steps for each student. December 11 was reported in lecture as the final deadline and awaits Canvas confirmation.
 
+## Milestone 5 — Chapter coverage extension
+
+- Assignment 13 says the final project should use every data structure taught in CS 210. Tyler supplied the chapter list on December 9 and chose to cover Chapters 1 through 10 now and leave Chapter 11 (Huffman coding, greedy algorithms, dynamic programming) for later.
+- Added load-factor tracking and rehashing to `IncidentTable` (Chapter 6), our own merge sort and binary search in `src/algorithms.h` (Chapters 2 and 3), an AVL device index in `src/device_index.*` (Chapters 7 and 8), and a weighted network graph with a linked queue, a min-heap, breadth-first search, and Dijkstra's algorithm in `src/network_map.*` (Chapters 5, 9, and 10).
+- Menu options `10` through `12` list incidents by device, show the blast radius of an incident, and find the cheapest path between devices. Options `1` through `9` and the save format are unchanged. The read-only network map comes from `network.txt`, with a sample in `examples/network.txt`.
+- Verified with 13 core test groups, 8 terminal test groups, both UndefinedBehaviorSanitizer builds, the documented two-session demo, and the checkpoint replay. [Verification log](../HANDOFF.md#chapter-structures-verification)
+- Remaining: Tyler runs Git to put the work on a feature branch, reviews it, and publishes it. The Assignment 13 Canvas draft and PDF still describe published commit `8f76269` and need updating if the post should show this version. Both partners need to learn and rehearse the new structures.
+
 ## Implemented design
 
 Each incident has a unique numeric ID, a short title, an affected device or IP stored as text, a severity, a status, and a short description or evidence note. Severity is Critical, High, Medium, or Low. Status is Open, In Progress, or Resolved. A new incident starts Open. Use fictional records and assign IDs in increasing reporting order so the ID also gives a stable tie-breaker.
@@ -46,6 +54,7 @@ Order active incidents by severity from Critical through Low, then by ascending 
 
 ## Recent work
 
+- 2026-12-09 — Added the chapter-coverage extension (rehashing, merge sort, binary search, AVL device index, queue, heap, and network graph) and verified it locally.
 - 2026-12-06 — Finished persistence, filters, and summary counts, and verified the final two-session demo.
 - 2026-12-06 — Implemented the checkpoint, ran the core and terminal checks, and documented the demo and verification limits.
 - 2026-12-05 — Completed the buildable starter and project planning documents.

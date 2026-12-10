@@ -1,0 +1,13 @@
+CYBER_NETWORK 1
+"ws-07" "core-switch" 1
+"ws-15" "core-switch" 1
+"ws-22" "core-switch" 1
+"mailbox-test" "mail-gw" 2
+"mail-gw" "core-switch" 2
+"vpn-gw" "core-switch" 2
+"core-switch" "server-test" 3
+"server-test" "file-srv" 1
+"core-switch" "file-srv" 5
+"server-test" "dc-01" 2
+"file-srv" "dc-01" 4
+"core-switch" "dc-01" 8

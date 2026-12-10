@@ -1,5 +1,7 @@
 #include "incident_desk.h"
 
+#include "algorithms.h"
+
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -19,21 +21,45 @@ IncidentTable::~IncidentTable() {
     }
 }
 
+IncidentTable::IncidentTable() : buckets_(initialBuckets) {}
+
 Incident& IncidentTable::insert(Incident incident) {
+    // Grow before the load factor would pass 0.75. 4 * (n + 1) > 3 * b avoids floating point.
+    if (4 * (size_ + 1) > 3 * buckets_.size()) {
+        rehash(2 * buckets_.size() + 1);  // 17, 35, 71, 143, ... (doubling keeps inserts amortized O(1))
+    }
+
     // IncidentDesk supplies a new positive ID for each insert.
-    auto& bucket = buckets_[incident.id % bucketCount];
+    auto& bucket = buckets_[static_cast<std::size_t>(incident.id) % buckets_.size()];
     auto node = std::make_unique<Node>();
     node->incident = std::move(incident);
     node->next = std::move(bucket);
     bucket = std::move(node);
+    ++size_;
     return bucket->incident;
+}
+
+// Moves every existing node into a larger bucket array. Only the links change: each node stays at
+// the same memory address, so list pointers to records remain valid. O(n + new bucket count).
+void IncidentTable::rehash(std::size_t newBucketCount) {
+    std::vector<std::unique_ptr<Node>> newBuckets(newBucketCount);
+    for (auto& bucket : buckets_) {
+        while (bucket) {
+            std::unique_ptr<Node> node = std::move(bucket);
+            bucket = std::move(node->next);
+            auto& target = newBuckets[static_cast<std::size_t>(node->incident.id) % newBucketCount];
+            node->next = std::move(target);
+            target = std::move(node);
+        }
+    }
+    buckets_ = std::move(newBuckets);
 }
 
 IncidentTable::Node* IncidentTable::findNode(int id) const {
     if (id <= 0) {
         return nullptr;
     }
-    Node* node = buckets_[id % bucketCount].get();
+    Node* node = buckets_[static_cast<std::size_t>(id) % buckets_.size()].get();
     while (node && node->incident.id != id) {
         node = node->next.get();
     }
@@ -136,7 +162,7 @@ void UndoStack::pop() {
 }
 
 IncidentDesk::IncidentDesk(std::vector<Incident> incidents) {
-    std::sort(incidents.begin(), incidents.end(), [](const Incident& first, const Incident& second) {
+    mergeSort(incidents, [](const Incident& first, const Incident& second) {
         return first.id < second.id;
     });
     for (Incident& incident : incidents) {
@@ -176,6 +202,7 @@ const Incident& IncidentDesk::storeRecord(Incident incident) {
     if (node) {
         active_.insert(std::move(node), stored);
     }
+    devices_.add(stored.device, stored.id);
     lastId_ = stored.id;
     return stored;
 }
@@ -194,7 +221,7 @@ std::vector<const Incident*> IncidentDesk::filterRecords(std::optional<Severity>
     matches.erase(std::remove_if(matches.begin(), matches.end(), [severity, status](const Incident* incident) {
         return (severity && incident->severity != *severity) || (status && incident->status != *status);
     }), matches.end());
-    std::sort(matches.begin(), matches.end(), [](const Incident* first, const Incident* second) {
+    mergeSort(matches, [](const Incident* first, const Incident* second) {
         return first->id < second->id;
     });
     return matches;
@@ -210,7 +237,24 @@ IncidentSummary IncidentDesk::summary() const {
             case Status::Resolved: ++counts.resolved; break;
         }
     }
+    counts.hashBuckets = records_.bucketCount();
+    counts.loadFactor = records_.loadFactor();
     return counts;
+}
+
+std::vector<DeviceIndex::Entry> IncidentDesk::devicesInOrder() const {
+    return devices_.inOrder();
+}
+
+// The AVL tree finds the device's IDs, and the hash table turns each ID into its record.
+std::vector<const Incident*> IncidentDesk::incidentsOnDevice(const std::string& device) const {
+    std::vector<const Incident*> incidents;
+    if (const std::vector<int>* ids = devices_.find(device)) {
+        for (int id : *ids) {
+            incidents.push_back(records_.find(id));
+        }
+    }
+    return incidents;
 }
 
 StatusChange IncidentDesk::changeStatus(int id, Status status) {
