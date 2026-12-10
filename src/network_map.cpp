@@ -35,10 +35,10 @@ int VertexQueue::pop() {
 }
 
 bool MinHeap::before(const Item& first, const Item& second) {
-    if (first.distance != second.distance) {
-        return first.distance < second.distance;
+    if (first.priority != second.priority) {
+        return first.priority < second.priority;
     }
-    return first.vertex < second.vertex;
+    return first.id < second.id;
 }
 
 void MinHeap::push(Item item) {
@@ -170,18 +170,19 @@ std::optional<NetworkPath> NetworkMap::cheapestPath(const std::string& from, con
 
     while (!heap.empty()) {
         const MinHeap::Item item = heap.pop();
+        const int vertex = item.id;
         // A vertex can be in the heap more than once. Skip entries for paths we already beat.
-        if (item.distance > distance[item.vertex]) {
+        if (item.priority > distance[vertex]) {
             continue;
         }
-        if (item.vertex == target) {
+        if (vertex == target) {
             break;  // Greedy choice: the smallest popped distance is final, since costs are positive.
         }
-        for (const Edge& edge : adjacency_[item.vertex]) {
-            const int candidate = item.distance + edge.cost;
+        for (const Edge& edge : adjacency_[vertex]) {
+            const int candidate = item.priority + edge.cost;
             if (candidate < distance[edge.to]) {
                 distance[edge.to] = candidate;
-                previous[edge.to] = item.vertex;
+                previous[edge.to] = vertex;
                 heap.push({candidate, edge.to});
             }
         }

@@ -4,16 +4,44 @@ For a new chat, start with the [full LLM handoff](docs/LLM_HANDOFF.md). It inclu
 
 ## Current status
 
-**December 10 update.** The chapter-coverage extension (Chapters 1–10) and a local browser dashboard are implemented and verified locally. The Assignment 13 Canvas post and one-page PDF were regenerated for this version and name tag `assignment13` as the submitted version. Nothing is committed yet. Tyler asked to commit directly on `main` with no feature branch for this work. The tag does not exist until Tyler creates and pushes it, so check the tag link before posting. [Dashboard and submission verification](#dashboard-and-submission-verification) · [Chapter coverage verification](#chapter-structures-verification)
+**December 10, final project update.** Chapter 11 is now implemented: longest common subsequence gives a duplicate-report warning, and Huffman coding gives an archive compression report. Every CS 210 chapter from 1 through 11 now has a job in the program. A Makefile builds everything. The Final Project 2 package is drafted: the five-page report, five slides, the video script, and the Canvas post for tag `final-submission`. [Final project verification](#final-project-verification)
 
-The final Cyber Incident Desk application, tests, and replay are complete and verified locally. The application preserves the checkpoint behavior and adds persistence, filtering, and summary statistics. Tyler Rex and James Clarke still need to review the implementation, rehearse the demo, and prepare the final presentation, five-page report, video, and submission. The current task was local implementation and verification.
+The Assignment 13 work (dashboard, post, one-page PDF, tag `assignment13`) was committed by Tyler as `72b5859`. On December 10 Tyler merged GitHub's `main` (PR #2's merge `1816b2d`), committed Chapter 11, the Makefile, and the final package on `main`, created tag `final-submission`, and pushed both. His output showed `1816b2d..c588b9e main -> main` and `[new tag] final-submission`. Tyler asked to drop the Claude `Co-Authored-By` line from that commit. The amend and force-push commands were given, and whether he ran them is unconfirmed, so the commit ID may change. Do not add AI co-author lines to future commit messages. The README and Canvas post still disclose AI assistance.
+
+Still to do: Tyler and James rehearse and record the video (at most 5 minutes), Tyler commits and pushes on `main` with the tag, posts to Canvas with the report, slides, and video link, and writes two peer replies. The Final Project 2 brief gives Thursday, December 17, 2026, 11:59 p.m. Pacific as the due date.
+
+## Final project verification
+
+What changed: `src/text_algorithms.h` and `.cpp` add `longestCommonSubsequence`, `titleSimilarity` (`2 * LCS / (m + n)`, case-insensitive), `similarActiveIncidents` (threshold 0.75), `HuffmanCode` (built with the existing `MinHeap`), and `archiveReport`. Adding a report in either front end now warns about a possible duplicate. Menu option `13` and the dashboard's Archive compression panel show the Huffman report. The `Makefile` has `make`, `make test`, and `make clean`.
+
+Commands run on December 10 from the project root.
+
+```sh
+make clean && make
+make test
+make clean && make CXXFLAGS="-std=c++17 -Wall -Wextra -Wpedantic -g -fsanitize=undefined -fno-sanitize-recover=undefined" test
+make clean && make
+```
+
+All builds completed without warnings. Normal and UBSan runs reported `15 core test groups passed.`, `9 terminal test groups passed.`, and `2 dashboard test groups passed.` A clean build took about 7 seconds and `make test` under 1 second. New core groups check LCS values, similarity, duplicate matches, the textbook Huffman example (F=0, E=111, D=101, C=100, B=1101, A=1100, 224 bits, FACE = `01100100111`), one-symbol text, unknown symbols, and round-trip decoding. The new terminal group checks the 83% warning and the archive report.
+
+The documented replay in `examples/README.md` matched every quoted line, including 339 characters, 2,712 to 1,543 bits (57%), and `'e' x36 -> 010`. No demo titles triggered a false duplicate: unrelated titles scored at most 59%, and "Failed admin login attempts" scored 83% against "Failed admin logins". A dashboard on a copy of the demo data returned the same compression numbers, nine blast-radius devices, the cost-6 path, and the 83% warning for that title. Headless Chrome screenshots were taken for the report and slides. AddressSanitizer was skipped because its runtime still aborts on this host.
+
+Final package, all generated from the current files:
+
+- `docs/Rex_Tyler_FinalReport.pdf`: five Letter pages, one per required section, only embedded Times New Roman 12 pt, inspected page by page with no clipping. It includes two dashboard screenshots, an architecture diagram, a chapter table, a complexity table, and the hash-table insert code. Source `make_report.py` was a session scratch file.
+- `docs/Rex_Tyler_FinalPresentation.pdf`: five 16:9 slides, inspected as images. Slides use presentation styling rather than the Times 12 pt rule for documents.
+- `docs/FINAL_VIDEO_SCRIPT.md`: a 4:45 script with speaker lines, reset commands, and live demo steps.
+- `docs/Final_Canvas_Post.html`: the write-up plus 24 embedded files (all source, the Makefile, tests, and inputs). All 24 matched the files on disk exactly. The video link is the placeholder `VIDEO_LINK_HERE`.
+
+The repository's local `incidents.txt` was deleted at Tyler's request and rebuilt from `examples/final-demo-input.txt`, so it holds the five demo incidents.
 
 ## Final files and design decisions
 
 - `src/incident_desk.h` and `src/incident_desk.cpp` keep the original three custom structures and implement validated record import, filters, and counts. The December 9 extension adds table resizing and the AVL device index there, and the graph, queue, and heap in `src/network_map.*`. The table owns every record. The list owns its own nodes and points to table records. The stack owns its history entries. The list and stack are destroyed before the table.
 - `src/incident_storage.h` and `src/incident_storage.cpp` implement versioned local storage. Load validates the whole dataset before opening the menu and reconstructs active membership from the loaded status. Save writes and closes a temporary file before the same-directory rename. `.gitignore` covers the working directory's `incidents.txt` and temporary saves.
 - `src/main.cpp` connects filtering, summary, save, and the exit recovery choices to the terminal. The original choices `1` through `6` still run the checkpoint input. Successful edits mark the session dirty. Saves retain the current undo stack and loads start a fresh one.
-- `tests/core_tests.cpp` and `tests/terminal_flow.py` cover checkpoint behavior and the new features. The terminal suite gives each test group its own temporary working directory.
+- `tests/core_tests.cpp`, `tests/terminal_tests.cpp`, and `tests/dashboard_tests.cpp` cover checkpoint behavior and the new features. The terminal and dashboard suites give each test group its own temporary working directory. Until December 10 the terminal and dashboard suites were Python scripts (`terminal_flow.py`, `dashboard_flow.py`); the older verification logs below name them.
 - `examples/final-demo-input.txt` and `examples/final-restart-input.txt` replay the first session and restart. `examples/README.md` documents both runs and observed output. `README.md`, `docs/PLAN.md`, and `AGENTS.md` describe the final state and workflow.
 
 ## Final verification
@@ -98,7 +126,7 @@ Both suites also passed with UndefinedBehaviorSanitizer, built with the same fla
 
 - The file assumes one editor at a time. For separate sessions on the same file, the last successful save wins. Reports support status editing. The hash table now resizes. Linked-list insertion is O(a), which suits this project size, with costs documented in the README.
 - Tyler Rex and James Clarke should run the demo together and walk through how a record moves from add to lookup, resolution, undo, save, and restart. Both should be able to explain collision handling, list ordering, undo history, and record ownership.
-- Prepare the final slides, report, and video from the reviewed implementation. Confirm the current Canvas requirements, cutoff, and individual submission steps. December 11 was reported in lecture as the final deadline and awaits Canvas confirmation.
+- Record the video from `docs/FINAL_VIDEO_SCRIPT.md`, add its link to the Canvas post, and submit by December 17, 2026, 11:59 p.m. Pacific. Reset `incidents.txt` before recording, as the script describes.
 
 ## Intermediate checkpoint record
 
@@ -112,7 +140,8 @@ The final build and test commands above were rerun against the matching source. 
 
 ## Recent work
 
-- 2026-12-10 — Added the local browser dashboard and its tests, and regenerated the Assignment 13 Canvas post and one-page PDF for tag `assignment13`. Verified all suites, UBSan, a headless browser run, and the demo. Not yet committed.
-- 2026-12-09 — Added one feature for each CS 210 chapter from 1 through 10 (rehashing, merge sort, binary search, AVL device index, queue, heap, network graph with BFS and Dijkstra). Verified with 13 core and 8 terminal groups, UBSan, and both replays. Not yet committed.
+- 2026-12-10 — Replaced the Python terminal and dashboard tests with C++ (`tests/terminal_tests.cpp`, `tests/dashboard_tests.cpp`, shared `tests/test_support.h`) at Tyler's request, so all project code is C++ apart from the dashboard page. Same 9 and 2 groups with the same inputs and checks. `make test` passed (15/9/2) with no warnings, and passed under UBSan. Both new runners fail when pointed at the wrong program, and they leave no temporary folders. The report and the final Canvas post were regenerated (5 pages; 25 embedded files match). Not yet committed.
+- 2026-12-10 — Added Chapter 11 (LCS duplicate warning, Huffman archive report) and the Makefile. Prepared the final report, slides, video script, and Canvas post for tag `final-submission`. Verified 15/9/2 test groups, UBSan, the replay, and the dashboard numbers. Tyler committed and pushed it on `main` with tag `final-submission`. A two-page Final Project 1 proposal PDF was also made at Tyler's request and kept outside the repository.
+- 2026-12-10 — Added the local browser dashboard and its tests, and regenerated the Assignment 13 Canvas post and one-page PDF for tag `assignment13`. Committed by Tyler as `72b5859`.
+- 2026-12-09 — Added one feature for each CS 210 chapter from 1 through 10 (rehashing, merge sort, binary search, AVL device index, queue, heap, network graph with BFS and Dijkstra). Verified with 13 core and 8 terminal groups, UBSan, and both replays.
 - 2026-12-09 — Prepared the Assignment 13 Canvas draft and one-page PDF, verified the source and test evidence, and saved a full handoff for a new LLM session.
-- 2026-12-06 — Completed final persistence, filtering, summary counts, tests, and a two-session demo.

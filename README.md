@@ -13,28 +13,37 @@ Cyber Incident Desk is a C++17 terminal application for tracking fictional cyber
 - List every device A–Z with the IDs of its incidents (option `10`).
 - Show the blast radius of an incident (option `11`): every device within 1 to 5 network links of the incident's device, with the active incidents on each one.
 - Find the cheapest path between two devices on the network map (option `12`), where each link has a fictional cost.
+- Warn when a new report's title closely matches an active report, a likely duplicate.
+- Show how much Huffman coding would shrink an archive of all incident text, and confirm that decoding restores it exactly (option `13`).
 - Use the same features from a local browser dashboard instead of the terminal menu. [Dashboard](#dashboard)
 
 The historical intermediate proposal describes the earlier in-memory version. [Intermediate checkpoint](docs/INTERMEDIATE.md)
 
 ## Build and run
 
-Run these commands from the project root in the VS Code terminal.
+Run these commands from the project root in the VS Code terminal. `make` builds the terminal app, the dashboard, and the core tests into `build/`. `make test` builds everything and runs all three test suites.
 
 ```sh
-mkdir -p build
-clang++ -std=c++17 -Wall -Wextra -Wpedantic src/main.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/incident_storage.cpp -o build/cyber_incident_desk
+make
+cp examples/network.txt .
 ./build/cyber_incident_desk
 ```
 
-Verified on arm64 macOS 27.2.1 with Apple clang 16.0.0 and Python 3.14.0. The build uses C++17 and POSIX temporary-file functions. Choices `6` through `12` are Exit, Filter, View Summary, Save, List incidents by device, Blast radius, and Cheapest path. Options `11` and `12` need a `network.txt` in the working directory. Copy the sample with `cp examples/network.txt .` before starting the program.
+Without `make`, build the terminal app directly:
+
+```sh
+mkdir -p build
+clang++ -std=c++17 -Wall -Wextra -Wpedantic src/main.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/text_algorithms.cpp src/incident_storage.cpp -o build/cyber_incident_desk
+```
+
+Verified on arm64 macOS 27.2.1 with Apple clang 16.0.0. The whole project, including the tests, is C++17; the only other language is the dashboard page's HTML and JavaScript, which the browser needs. The build uses C++17 and POSIX temporary-file and socket functions. Choices `6` through `13` are Exit, Filter, View Summary, Save, List incidents by device, Blast radius, Cheapest path, and Archive compression report. Options `11` and `12` need a `network.txt` in the working directory. Copy the sample with `cp examples/network.txt .` before starting the program.
 
 ## Dashboard
 
 The dashboard is a second front end for the same C++ core. `build/incident_dashboard` loads `incidents.txt` and `network.txt` from the working directory, starts a small web server that only this computer can reach, and opens the page in your browser. No extra libraries are needed.
 
 ```sh
-clang++ -std=c++17 -Wall -Wextra -Wpedantic src/dashboard.cpp src/web_server.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/incident_storage.cpp -o build/incident_dashboard
+clang++ -std=c++17 -Wall -Wextra -Wpedantic src/dashboard.cpp src/web_server.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/text_algorithms.cpp src/incident_storage.cpp -o build/incident_dashboard
 cp examples/network.txt .
 ./build/incident_dashboard
 ```
@@ -50,6 +59,7 @@ The page is at `http://127.0.0.1:8080/`. To use another port, run `./build/incid
 | Filter all incidents | Any severity and status, including Resolved | Hash table scan and merge sort |
 | Incidents by device | Devices A–Z with their incidents and the tree height | AVL inorder traversal |
 | Cheapest path | Lowest-cost route between two devices | Graph, Dijkstra, min-heap |
+| Archive compression | Huffman code for all incident text | Huffman tree built with the min-heap |
 
 The dashboard saves `incidents.txt` after every successful change, so stopping it never loses records. Undo history lasts until the dashboard stops, as in the terminal app. Run only one program at a time against the same `incidents.txt`, or one program's save can overwrite the other's.
 
@@ -63,11 +73,14 @@ The dashboard saves `incidents.txt` after every successful change, so stopping i
 | `src/device_index.h`, `.cpp` | AVL tree of devices and their incident IDs |
 | `src/network_map.h`, `.cpp` | Queue, min-heap, network graph with BFS and Dijkstra, and blast radius |
 | `src/algorithms.h` | Merge sort and binary search |
+| `src/text_algorithms.h`, `.cpp` | Longest common subsequence for duplicate warnings, and Huffman coding |
+| `Makefile` | `make` builds everything; `make test` runs every test |
 | `src/incident_storage.h`, `.cpp` | Loading and saving `incidents.txt`; loading `network.txt` |
 | `src/main.cpp` | Terminal menu |
 | `src/dashboard.cpp`, `src/web_server.h`, `.cpp`, `dashboard/index.html` | Browser dashboard: routes that call the core, the small HTTP server, and the page |
-| `tests/` | Core tests in C++, and terminal and dashboard tests in Python that run the real programs |
+| `tests/` | C++ tests: `core_tests.cpp` calls the core directly; `terminal_tests.cpp` and `dashboard_tests.cpp` run the real programs in temporary folders (`test_support.h` holds their shared helpers) |
 | `examples/` | Demo inputs, the sample network, and the demo guide |
+| `docs/` | Final report, slides, video script, Canvas posts, and earlier course write-ups |
 
 ## Local session file
 
@@ -97,16 +110,24 @@ Each line after the header is one undirected link: two quoted device names and a
 
 ## Tests and demo
 
-Run these from the project root after building the application. The terminal suite creates isolated temporary sessions, including a simulated write failure. For the two-run sample and observed output, follow the [demo instructions](examples/README.md).
+Run `make test` from the project root. It builds everything and runs all three C++ test programs. The terminal and dashboard tests start the real programs in isolated temporary folders, including a simulated write failure, so they never touch your own `incidents.txt`. For the two-run sample and observed output, follow the [demo instructions](examples/README.md).
 
 ```sh
-clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/core_tests.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp -o build/core_tests
-./build/core_tests
-python3 tests/terminal_flow.py ./build/cyber_incident_desk
-python3 tests/dashboard_flow.py ./build/incident_dashboard
+make test
 ```
 
-All 13 core test groups, 8 terminal test groups, and 2 dashboard test groups passed, including a restart, a save failure, the network options, and the dashboard's safety checks. The UndefinedBehaviorSanitizer builds passed the same checks. [Verification log](HANDOFF.md#chapter-structures-verification)
+Without `make`, the same tests are:
+
+```sh
+clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/core_tests.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/text_algorithms.cpp -o build/core_tests
+clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/terminal_tests.cpp -o build/terminal_tests
+clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/dashboard_tests.cpp -o build/dashboard_tests
+./build/core_tests
+./build/terminal_tests ./build/cyber_incident_desk
+./build/dashboard_tests ./build/incident_dashboard
+```
+
+All 15 core test groups, 9 terminal test groups, and 2 dashboard test groups passed, including a restart, a save failure, the network options, and the dashboard's safety checks. The UndefinedBehaviorSanitizer builds passed the same checks. [Verification log](HANDOFF.md#chapter-structures-verification)
 
 ## Data structures and operation costs
 
@@ -124,6 +145,7 @@ Let `n` be total incidents, `a` active incidents, `b` hash buckets, `d` distinct
 | 8 Balanced trees | AVL rotations (LL, RR, LR, RL) | Keeps the device tree's height at O(log d) | `DeviceIndex` |
 | 9 Heaps | Array-based binary min-heap | Priority queue inside Dijkstra's algorithm | `MinHeap` |
 | 10 Graphs | Weighted adjacency list, BFS, Dijkstra | Blast radius and cheapest path | `NetworkMap` |
+| 11 Algorithms | Longest common subsequence (dynamic programming); Huffman coding (greedy, with a Huffman tree) | Duplicate-report warning; archive compression report | `src/text_algorithms.cpp` |
 
 **Hash table.** The table owns the incident records. An ID goes into bucket `id % b`, and the chain in that bucket is searched by full ID. It starts with 17 buckets. Before an insert would push the load factor (`n / b`) above 0.75, it rehashes into `2b + 1` buckets (17, 35, 71, 143, …). Rehashing relinks the existing nodes without moving them in memory, so the linked list's pointers to records stay valid. Rehashing costs O(n + b), but doubling makes insertion amortized O(1). Lookup is expected O(1) because chains average at most 0.75 records, assuming IDs spread evenly over the buckets. Sequential IDs do spread evenly under `%`. In the worst case, when every ID lands in one bucket, lookup takes O(n).
 
@@ -134,6 +156,8 @@ Let `n` be total incidents, `a` active incidents, `b` hash buckets, `d` distinct
 **AVL device index.** Each tree node holds one device name and the IDs of its incidents. Insertion uses ordinary recursive BST insertion and then rebalances on the way back up, so every node's balance factor stays at −1, 0, or 1. Insert and find take O(log d). An ordinary BST would take O(d) for devices added in sorted order. Listing devices is an inorder traversal, which takes O(d + n). The tree stores IDs, not pointers, and the hash table turns each ID into its record. Incidents are never deleted, so the tree needs no removal operation.
 
 **Queue, heap, and graph.** The network map sorts the device names once, and a device's position in that sorted vector is its vertex number. Each vertex has a list of `(neighbor, cost)` edges, which takes O(V + E) space. Blast radius is a breadth-first search using the linked queue, taking O(V + E), and then looks up each reached device in the AVL tree. Cheapest path is Dijkstra's algorithm using the min-heap, taking O((V + E) log V). The heap may hold old entries for a vertex. Those are skipped when popped, which is simpler than a decrease-key operation. Dijkstra needs costs that are not negative, which the 1–1000 range guarantees.
+
+**Chapter 11 algorithms.** The duplicate check fills an (m + 1) × (n + 1) table where each cell is the longest common subsequence of two title prefixes. That takes O(m · n) time and space per comparison, or O(a · m · n) against `a` active titles. Titles are short, so this is fast. Similarity is `2 · LCS / (m + n)`, ignoring case, and a match needs at least 0.75. In testing, unrelated demo titles scored at most 0.59, and near-duplicates scored 0.79 or more. Huffman coding counts the `c` characters of incident text, puts one leaf per distinct symbol `k` in the min-heap, and repeatedly merges the two smallest subtrees. That greedy step is O(k log k). Reading the codes off the tree recursively is O(k · depth), and encoding is O(c + total bits). Decoding walks the tree once per bit. Prefix-free codes mean each leaf ends exactly one symbol. Bits are kept as `'0'` and `'1'` characters so they can be shown and tested, and the report counts them as real bits.
 
 **Other operations.** Filtering scans the buckets and merge-sorts the `k` matches, taking O(b + n + k log k). Statistics scan the buckets in O(b + n). Saving takes O(b + n log n + s). Loading parses the file, sorts records by ID, rebuilds the device tree and the linked list, and can take O(s + n log n + a²) because of ordered list insertion. Loading the network takes O(E log E) to sort and deduplicate names plus O(E log V) for the binary searches. The main structures use O(b + n + a + u + d) space, and the network map uses O(V + E).
 
@@ -146,7 +170,7 @@ Let `n` be total incidents, `a` active incidents, `b` hash buckets, `d` distinct
 
 ## Remaining work
 
-Chapter 11 (Huffman coding, greedy algorithms, dynamic programming) has no dedicated feature yet. Dijkstra's algorithm is a greedy algorithm, but nothing in the app uses Huffman coding or dynamic programming. Both authors still need to review the implementation and reproduce the demo. The final presentation, five-page report, and video are separate deliverables. Confirm the Canvas requirements and each author's submission steps. [Milestone plan](docs/PLAN.md)
+The [report](docs/Rex_Tyler_FinalReport.pdf), [slides](docs/Rex_Tyler_FinalPresentation.pdf), and [video script](docs/FINAL_VIDEO_SCRIPT.md) are drafted. Both authors still need to rehearse the demo and record the video, which is limited to five minutes. Then submit the Canvas post with the video link. [Milestone plan](docs/PLAN.md)
 
 ## Partner workflow
 

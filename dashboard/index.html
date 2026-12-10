@@ -159,6 +159,19 @@
     </form>
     <div id="path" class="result"></div>
   </section>
+
+  <!-- Huffman coding of all incident text. -->
+  <section class="card wide">
+    <div class="row" style="justify-content: space-between">
+      <div>
+        <h2>Archive compression</h2>
+        <p class="structure">Huffman coding (Chapter 11): a greedy tree built with our min-heap. New reports are also
+          checked for duplicates with longest common subsequence (dynamic programming).</p>
+      </div>
+      <button id="compression-button">Build Huffman code</button>
+    </div>
+    <div id="compression" class="result"></div>
+  </section>
 </main>
 
 <div id="message"></div>
@@ -378,7 +391,9 @@ document.getElementById("add-form").addEventListener("submit", event => {
   event.preventDefault();
   attempt(async () => {
     const data = await api("/api/add", new FormData(event.target));
-    showMessage("Added incident #" + data.incident.id + ".");
+    const duplicates = data.similar.map(match => "#" + match.id + " " + match.title + " (" + match.percent + "% similar)");
+    showMessage("Added incident #" + data.incident.id + "." +
+                (duplicates.length ? " Possible duplicate of " + duplicates.join(", ") + "." : ""));
     event.target.reset();
     selectedId = data.incident.id;
     await refresh();
@@ -405,6 +420,34 @@ document.getElementById("path-form").addEventListener("submit", event => {
     document.getElementById("path").replaceChildren(result);
   });
 });
+
+function symbolName(symbol) {
+  if (symbol === " ") return "space";
+  if (symbol === "\n") return "newline";
+  return "'" + symbol + "'";
+}
+
+document.getElementById("compression-button").addEventListener("click", () => attempt(async () => {
+  const data = await api("/api/compression");
+  const panel = document.getElementById("compression");
+  if (data.characters === 0) {
+    panel.replaceChildren(element("p", "No incidents recorded.", "empty"));
+    return;
+  }
+  const percent = Math.round(100 * data.huffmanBits / data.fixedBits);
+  const summary = element("p", data.characters + " characters, " + data.distinctSymbols + " distinct symbols. " +
+    "Fixed 8-bit size " + data.fixedBits + " bits; Huffman size " + data.huffmanBits + " bits (" + percent +
+    "% of fixed size). Decoded text matches original: " + (data.roundTrip ? "yes" : "no") + ".");
+  const table = element("table");
+  const head = table.createTHead().insertRow();
+  head.append(element("th", "Symbol"), element("th", "Count"), element("th", "Huffman code"));
+  const body = table.createTBody();
+  for (const symbol of data.common) {
+    const row = body.insertRow();
+    row.append(element("td", symbolName(symbol.symbol)), element("td", String(symbol.count)), element("td", symbol.code));
+  }
+  panel.replaceChildren(summary, table);
+}));
 
 // Opening the page as http://127.0.0.1:8080/#3 shows incident 3 right away.
 attempt(async () => {

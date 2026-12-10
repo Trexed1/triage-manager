@@ -25,10 +25,11 @@ The [first input file](final-demo-input.txt) adds five fictional reports and sho
 5. Choose `10` to list devices A–Z. The AVL tree holds five devices with height 3, and an inorder traversal produces the sorted list.
 6. Choose `11` for the blast radius of report `3` (ransomware on `ws-07`) within 2 hops. Breadth-first search reaches `core-switch` at 1 hop and seven devices at 2 hops. The device tree shows that `ws-15` has active report `5` and `server-test` has active report `4`. Report `2` on `ws-22` is Resolved, so it does not appear.
 7. Choose `12` for the cheapest path from `ws-07` to `dc-01`. The direct route through `core-switch` has the fewest links but costs 1 + 8 = 9. Dijkstra's algorithm finds a cheaper route through `server-test` that costs 6.
-8. Choose `8` to count all five reports. The summary shows three Open, one In Progress, one Resolved, and four Active, plus 5 records in 17 hash buckets. Choose `9` to save and `6` to exit.
-9. Restart in the same directory. List the four active cases, then look up `2` and confirm it remains Resolved. The summary matches the previous run, undo reports an empty history, and option `10` shows that the device tree was rebuilt from the saved records.
+8. Choose `13` for the archive compression report. Huffman coding stores the 339 characters of incident text in 1,543 bits instead of 2,712, which is 57%. Decoding gives back the exact text.
+9. Choose `8` to count all five reports. The summary shows three Open, one In Progress, one Resolved, and four Active, plus 5 records in 17 hash buckets. Choose `9` to save and `6` to exit.
+10. Restart in the same directory. List the four active cases, then look up `2` and confirm it remains Resolved. The summary matches the previous run, undo reports an empty history, and option `10` shows that the device tree was rebuilt from the saved records.
 
-For a short live demonstration, explain the tie in step 1, the list and stack interaction in step 3, the hop count compared with path cost in steps 6 and 7, and what survives restart in step 9. The replay handles all menu input, leaving time to explain the output.
+For a short live demonstration, explain the tie in step 1, the list and stack interaction in step 3, the hop count compared with path cost in steps 6 and 7, and what survives restart in step 10. The replay handles all menu input, leaving time to explain the output.
 
 ## Observed output excerpts
 
@@ -73,6 +74,18 @@ Blast radius from ws-07 (incident #3), up to 2 hops
 2 hops: dc-01 | no active incidents
 
 Cheapest path (cost 6, 3 links): ws-07 -> core-switch -> server-test -> dc-01
+
+Archive compression (Huffman coding)
+Incident text: 339 characters, 37 distinct symbols
+Fixed 8-bit size: 2712 bits
+Huffman size: 1543 bits (57% of fixed size)
+Decoded text matches original: yes
+Most common symbols:
+  'e' x36 -> 010
+  space x31 -> 1111
+  'i' x23 -> 1010
+  's' x23 -> 1011
+  'a' x21 -> 1000
 ```
 
 The first session saved successfully. After restarting, the active list showed these rows and the summary showed the same counts as before exit.

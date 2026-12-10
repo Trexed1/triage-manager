@@ -1,4 +1,5 @@
 #include "incident_storage.h"
+#include "text_algorithms.h"
 
 #include <iomanip>
 #include <iostream>
@@ -53,9 +54,15 @@ bool addIncident(IncidentDesk& desk) {
     }
 
     try {
+        // Check for likely duplicates before the new report joins the active list.
+        const auto similar = similarActiveIncidents(desk, title);
         const Incident& incident = desk.add(std::move(title), std::move(device),
                                             static_cast<Severity>(severity), std::move(description));
         std::cout << "Added incident #" << incident.id << ".\n";
+        for (const SimilarIncident& match : similar) {
+            std::cout << "Possible duplicate of #" << match.incident->id << " " << match.incident->title << " ("
+                      << static_cast<int>(match.similarity * 100 + 0.5) << "% similar title)\n";
+        }
         return true;
     } catch (const std::overflow_error& error) {
         std::cout << error.what() << '\n';
@@ -253,6 +260,31 @@ void showBlastRadius(const IncidentDesk& desk, const NetworkMap& network) {
     }
 }
 
+std::string printableSymbol(char symbol) {
+    if (symbol == ' ') return "space";
+    if (symbol == '\n') return "newline";
+    return std::string("'") + symbol + "'";
+}
+
+void showArchiveReport(const IncidentDesk& desk) {
+    const ArchiveReport report = archiveReport(desk);
+    if (report.characters == 0) {
+        std::cout << "No incidents recorded.\n";
+        return;
+    }
+    std::cout << "Archive compression (Huffman coding)\n"
+              << "Incident text: " << report.characters << " characters, " << report.distinctSymbols
+              << " distinct symbols\n"
+              << "Fixed 8-bit size: " << report.fixedBits << " bits\n"
+              << "Huffman size: " << report.huffmanBits << " bits ("
+              << static_cast<int>(100.0 * report.huffmanBits / report.fixedBits + 0.5) << "% of fixed size)\n"
+              << "Decoded text matches original: " << (report.roundTrip ? "yes" : "no") << '\n'
+              << "Most common symbols:\n";
+    for (const auto& symbol : report.commonSymbols) {
+        std::cout << "  " << printableSymbol(symbol.symbol) << " x" << symbol.count << " -> " << symbol.code << '\n';
+    }
+}
+
 bool readDevice(const char* prompt, std::string& device) {
     std::cout << prompt;
     if (!std::getline(std::cin, device)) {
@@ -342,10 +374,11 @@ int runTerminal(IncidentDesk& desk, const NetworkMap& network) {
                   << "9. Save\n"
                   << "10. List incidents by device\n"
                   << "11. Blast radius from an incident\n"
-                  << "12. Cheapest path between devices\n";
+                  << "12. Cheapest path between devices\n"
+                  << "13. Archive compression report\n";
 
         int choice;
-        if (!readNumber("Choice (1-12): ", 1, 12, choice)) {
+        if (!readNumber("Choice (1-13): ", 1, 13, choice)) {
             continue;
         }
         switch (choice) {
@@ -371,6 +404,7 @@ int runTerminal(IncidentDesk& desk, const NetworkMap& network) {
             case 10: listByDevice(desk); break;
             case 11: showBlastRadius(desk, network); break;
             case 12: showCheapestPath(network); break;
+            case 13: showArchiveReport(desk); break;
         }
     }
     return finishSession(desk, dirty).value();
