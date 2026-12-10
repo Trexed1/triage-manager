@@ -15,6 +15,7 @@
 namespace {
 
 constexpr char formatHeader[] = "CYBER_INCIDENT_DESK 1";
+constexpr char networkHeader[] = "CYBER_NETWORK 1";
 
 bool parseInteger(const std::string& text, int& value) {
     const char* end = text.data() + text.size();
@@ -48,6 +49,22 @@ Incident parseRecord(const std::string& text, int recordNumber) {
     incident.severity = static_cast<Severity>(severity);
     incident.status = static_cast<Status>(status);
     return incident;
+}
+
+NetworkLink parseLink(const std::string& text, int linkNumber) {
+    std::istringstream line(text);
+    NetworkLink link{};
+    std::string costField;
+    line >> std::ws;
+    if (line.peek() != '"' || !(line >> std::quoted(link.from)) || !readQuotedField(line, link.to) ||
+        !(line >> costField) || !parseInteger(costField, link.cost)) {
+        throw std::runtime_error("Malformed network link " + std::to_string(linkNumber));
+    }
+    line >> std::ws;
+    if (!line.eof()) {
+        throw std::runtime_error("Extra fields in network link " + std::to_string(linkNumber));
+    }
+    return link;
 }
 
 }  // namespace
@@ -131,4 +148,35 @@ void saveIncidents(const std::filesystem::path& path, const IncidentDesk& desk) 
         std::remove(tempName.c_str());
         throw std::system_error(error, "Could not replace the saved file");
     }
+}
+
+NetworkMap loadNetwork(const std::filesystem::path& path) {
+    std::error_code error;
+    const auto fileStatus = std::filesystem::symlink_status(path, error);
+    if (fileStatus.type() == std::filesystem::file_type::not_found) {
+        return NetworkMap{};
+    }
+    if (error) {
+        throw std::system_error(error, "Could not inspect the network file");
+    }
+    if (!std::filesystem::is_regular_file(fileStatus)) {
+        throw std::runtime_error("The network path must be a regular file.");
+    }
+
+    std::ifstream input(path);
+    if (!input) {
+        throw std::runtime_error("Could not open the network file for reading.");
+    }
+    std::string line;
+    if (!std::getline(input, line) || line != networkHeader) {
+        throw std::runtime_error("Missing or unsupported network format. Expected CYBER_NETWORK 1.");
+    }
+    std::vector<NetworkLink> links;
+    while (std::getline(input, line)) {
+        links.push_back(parseLink(line, static_cast<int>(links.size()) + 1));
+    }
+    if (input.bad()) {
+        throw std::runtime_error("Read error in the network file.");
+    }
+    return NetworkMap(links);
 }
