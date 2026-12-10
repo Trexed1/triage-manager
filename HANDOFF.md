@@ -1,12 +1,16 @@
 # Project handoff
 
+For a new chat, start with the [full LLM handoff](docs/LLM_HANDOFF.md). It includes the project structure, Tyler's rules, the current Assignment 13 submission package, and the next steps.
+
 ## Current status
+
+**December 9 update.** Tyler supplied the CS 210 chapter list and asked to cover every chapter except Chapter 11 now. The chapter-coverage extension is implemented and verified locally. It is not committed or published: Tyler still needs to create a feature branch, commit, review, and push. The Assignment 13 Canvas draft and PDF still describe published commit `8f76269`. [Chapter coverage verification](#chapter-structures-verification)
 
 The final Cyber Incident Desk application, tests, and replay are complete and verified locally. The application preserves the checkpoint behavior and adds persistence, filtering, and summary statistics. Tyler Rex and James Clarke still need to review the implementation, rehearse the demo, and prepare the final presentation, five-page report, video, and submission. The current task was local implementation and verification.
 
 ## Final files and design decisions
 
-- `src/incident_desk.h` and `src/incident_desk.cpp` keep the three custom structures and implement validated record import, filters, and counts. The table owns every record. The list owns its own nodes and points to table records. The stack owns its history entries. The list and stack are destroyed before the table.
+- `src/incident_desk.h` and `src/incident_desk.cpp` keep the original three custom structures and implement validated record import, filters, and counts. The December 9 extension adds table resizing and the AVL device index there, and the graph, queue, and heap in `src/network_map.*`. The table owns every record. The list owns its own nodes and points to table records. The stack owns its history entries. The list and stack are destroyed before the table.
 - `src/incident_storage.h` and `src/incident_storage.cpp` implement versioned local storage. Load validates the whole dataset before opening the menu and reconstructs active membership from the loaded status. Save writes and closes a temporary file before the same-directory rename. `.gitignore` covers the working directory's `incidents.txt` and temporary saves.
 - `src/main.cpp` connects filtering, summary, save, and the exit recovery choices to the terminal. The original choices `1` through `6` still run the checkpoint input. Successful edits mark the session dirty. Saves retain the current undo stack and loads start a fresh one.
 - `tests/core_tests.cpp` and `tests/terminal_flow.py` cover checkpoint behavior and the new features. The terminal suite gives each test group its own temporary working directory.
@@ -55,9 +59,29 @@ printf '%s\n' 'int main() {}' | clang++ -std=c++17 -fsanitize=address -x c++ - -
 
 The probe compiled but aborted at runtime in `sanitizer_malloc_mac.inc:189` with exit status 134. AddressSanitizer testing of the application could not proceed on this host. Final verification used the local macOS build.
 
+## Chapter structures verification
+
+What changed: `IncidentTable` now resizes into `2b + 1` buckets before its load factor would pass 0.75. Our own merge sort replaces both `std::sort` calls. `DeviceIndex` is an AVL tree of device names with incident IDs. `NetworkMap` is a weighted adjacency-list graph that uses binary search to turn device names into vertex numbers, `VertexQueue` for breadth-first search, and `MinHeap` for Dijkstra's algorithm. Menu options `10` through `12` use them. The save format is unchanged. `examples/network.txt` is the fictional sample map.
+
+Commands run on December 9 from the project root, on arm64 macOS 27.2.1 with Apple clang 16.0.0 and Python 3.14.0.
+
+```sh
+mkdir -p build
+clang++ -std=c++17 -Wall -Wextra -Wpedantic src/main.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/incident_storage.cpp -o build/cyber_incident_desk
+clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/core_tests.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp -o build/core_tests
+./build/core_tests
+python3 tests/terminal_flow.py ./build/cyber_incident_desk
+```
+
+Both builds completed without warnings. The runners reported `13 core test groups passed.` and `8 terminal test groups passed.` Before the tests were updated, the original seven core groups passed against the new code. The only terminal failure was the expected one: the invalid-input test used `10` as a bad menu choice, and that test now uses `13`.
+
+New core groups cover: colliding IDs in one bucket, four resizes from 17 to 287 buckets for 200 records with the load factor never above 0.75, record addresses and active-list order surviving a resize, stable merge sort, binary search for present and missing values, AVL height 5 after 31 sorted or reversed inserts, the LR and RL cases, `valid()` after every insert, inorder order, the queue and heap, BFS hop order and limit, Dijkstra choosing the cost-6 path over the 2-link cost-9 path, unreachable and unknown devices, invalid links, and blast radius skipping Resolved cases. The new terminal group covers a missing network file, options `10` through `12` with their error messages, the device tree after restart, the summary's load factor, and five malformed network files that stop startup without being changed.
+
+Both suites also passed with UndefinedBehaviorSanitizer, built with the same flags as the earlier runs and the two new source files. The documented replay in `examples/README.md` ran to completion. Every output line the guide quotes appeared in the transcript, including the cost-6 path, and the restart rebuilt the device tree with height 3. `examples/checkpoint-input.txt` still replayed in a fresh directory and exited 0. AddressSanitizer was not rerun because its runtime still fails on this host, as recorded earlier.
+
 ## Known limitations and next task
 
-- The file assumes one editor at a time. For separate sessions on the same file, the last successful save wins. Reports support status editing. The fixed bucket count and linked-list insertion are suitable for this project size, with costs documented in the README.
+- The file assumes one editor at a time. For separate sessions on the same file, the last successful save wins. Reports support status editing. The hash table now resizes. Linked-list insertion is O(a), which suits this project size, with costs documented in the README.
 - Tyler Rex and James Clarke should run the demo together and walk through how a record moves from add to lookup, resolution, undo, save, and restart. Both should be able to explain collision handling, list ordering, undo history, and record ownership.
 - Prepare the final slides, report, and video from the reviewed implementation. Confirm the current Canvas requirements, cutoff, and individual submission steps. December 11 was reported in lecture as the final deadline and awaits Canvas confirmation.
 
@@ -65,10 +89,16 @@ The probe compiled but aborted at runtime in `sanitizer_malloc_mac.inc:189` with
 
 The intermediate proposal, original screenshot, and intermediate PDF remain historical artifacts. The checkpoint verification included the original five core test groups and scripted terminal checks. Its UndefinedBehaviorSanitizer runs passed. Guard Malloc also ran the core suite and demo. The AddressSanitizer and macOS leak-check limitations were recorded during the checkpoint. The one-page PDF was rendered and visually inspected with the menu and `Added incident #1.` confirmation visible.
 
+## Assignment 13 Canvas draft
+
+`docs/Assignment13_Canvas_Post.html` is the initial Canvas discussion draft. It links to the repository and published commit `8f76269195d5dff0002b88cb4d6336c611fdf946` and embeds all five application source files, both test files, and three sample input files. The embedded files were checked against the published source and validated by parsing the HTML. `docs/Rex_Tyler_Assignment13.pdf` is the single attachment, with the problem statement, an exact undo code excerpt, observed test results, and complexity analysis. The rendered PDF was checked for one Letter page, one-inch margins, 12-point embedded Times New Roman, and working link targets.
+
+The final build and test commands above were rerun against the matching source. Both suites reported seven passing groups, and the two-session replay passed. The earlier build-checkpoint brief explicitly allowed any three course structures, and the final implementation brief specified our linked list, hash table, and stack. Assignment 13 says to use every structure taught. The syllabus or instructor's clarification is needed to resolve that discrepancy before changing the app or the pinned submission. The two peer replies need the classmates' actual posts. [Exact requirement comparison and next steps](docs/LLM_HANDOFF.md#resolve-the-structure-requirement-first)
+
 ## Recent work
 
+- 2026-12-09 — Added one feature for each CS 210 chapter from 1 through 10 (rehashing, merge sort, binary search, AVL device index, queue, heap, network graph with BFS and Dijkstra). Verified with 13 core and 8 terminal groups, UBSan, and both replays. Not yet committed.
+- 2026-12-09 — Prepared the Assignment 13 Canvas draft and one-page PDF, verified the source and test evidence, and saved a full handoff for a new LLM session.
 - 2026-12-06 — Completed final persistence, filtering, summary counts, tests, and a two-session demo.
 - 2026-12-06 — Added the student-supplied terminal screenshot to the intermediate PDF and verified the rendered layout.
 - 2026-12-06 — Updated the intermediate PDF and draft with observed sample results.
-- 2026-12-06 — Implemented the checkpoint menu and three structures and verified the first demo.
-- 2026-12-05 — Completed the buildable starter and project plan.

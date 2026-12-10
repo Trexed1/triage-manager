@@ -39,7 +39,7 @@ def check_demo(binary, directory):
 def check_invalid_input(binary, directory):
     lines = [
         "2", "5",                                     # Empty active list and history
-        "hello", "10", "1.0",                         # Invalid menu choices
+        "hello", "13", "1.0",                         # Invalid menu choices
         "3", "1abc", "3", "2147483648", "3", "0",     # Invalid IDs
         "3", "42",                                    # Missing ID
         "1", " ",                                     # Blank title
@@ -189,10 +189,77 @@ def check_failed_saves(binary, directory):
     assert not list(directory.glob("incidents.txt.tmp.*"))
 
 
+def check_network_features(binary, directory):
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    network = directory / "network.txt"
+
+    # Without a network file, the graph options explain what is missing and the rest still work.
+    output = run_terminal(binary, directory, "10\n11\n12\n6\n")
+    assert "No incidents recorded." in output
+    assert output.count("No network map loaded. Place network.txt in the working directory and restart.") == 2
+
+    network.write_text((examples / "network.txt").read_text(encoding="utf-8"), encoding="utf-8")
+    lines = [
+        "1", "Ransomware", "ws-07", "1", "Files renamed",
+        "1", "Admin logins", "server-test", "2", "Failed attempts",
+        "1", "Session", "ws-15", "2", "Review",
+        "1", "Second ransomware alert", "ws-07", "3", "Follow-up",
+        "1", "Printer", "printer-9", "4", "Not on the map",
+        "4", "3", "3",                                  # Resolve #3 so blast radius skips it
+        "10",                                           # Devices A-Z from the AVL tree
+        "11", "1", "2",                                 # Blast radius from #1 within 2 hops
+        "11", "1", "1",                                 # Within 1 hop
+        "11", "42",                                     # Missing incident
+        "11", "5",                                      # Device not on the map
+        "11", "1", "9",                                 # Invalid hop count
+        "12", "ws-07", "dc-01",                         # Cheapest path
+        "12", "dc-01", "dc-01",                         # Same device
+        "12", "ws-07", "dc-99",                         # Unknown target
+        "12", " ",                                      # Blank device
+        "6",
+    ]
+    output = run_terminal(binary, directory, "\n".join(lines) + "\n")
+    assert ("Incidents by device (A-Z)\nprinter-9 | #5\nserver-test | #2\nws-07 | #1, #4\nws-15 | #3\n"
+            "Device tree: 4 devices, height 3") in output, output
+    assert ("Blast radius from ws-07 (incident #1), up to 2 hops\n0 hops: ws-07 | active #1, #4\n"
+            "1 hop: core-switch | no active incidents\n2 hops: ws-15 | no active incidents\n"
+            "2 hops: ws-22 | no active incidents\n2 hops: mail-gw | no active incidents\n"
+            "2 hops: vpn-gw | no active incidents\n2 hops: server-test | active #2\n"
+            "2 hops: file-srv | no active incidents\n2 hops: dc-01 | no active incidents\n") in output, output
+    assert ("Blast radius from ws-07 (incident #1), up to 1 hop\n0 hops: ws-07 | active #1, #4\n"
+            "1 hop: core-switch | no active incidents\n\n") in output, output
+    assert "Incident #42 was not found." in output
+    assert "Device printer-9 is not on the network map." in output
+    assert output.count("Invalid input.") == 1
+    assert "Cheapest path (cost 6, 3 links): ws-07 -> core-switch -> server-test -> dc-01" in output
+    assert "Cheapest path (cost 0, 0 links): dc-01" in output
+    assert "Device dc-99 is not on the network map." in output
+    assert "A device name is required." in output
+
+    # The device index is rebuilt from the saved records after a restart.
+    restarted = run_terminal(binary, directory, "10\n8\n6\n")
+    assert "ws-07 | #1, #4\nws-15 | #3\nDevice tree: 4 devices, height 3" in restarted, restarted
+    assert "Hash table: 5 records in 17 buckets (load factor 0.29)" in restarted, restarted
+
+    # A malformed network file stops startup, names the file, and is left untouched.
+    for contents, message in (
+        ("CYBER_NETWORK 2\n", "unsupported network format"),
+        ('CYBER_NETWORK 1\n"a" "b"\n', "Malformed network link 1"),
+        ('CYBER_NETWORK 1\n"a" "b" 1\n"a" "a" 1\n', "Invalid network link 2: a device cannot link to itself."),
+        ('CYBER_NETWORK 1\n"a" "b" 0\n', "cost must be from 1 to 1000"),
+        ('CYBER_NETWORK 1\n"a" "b" 1 extra\n', "Extra fields in network link 1"),
+    ):
+        network.write_text(contents, encoding="utf-8")
+        result = launch(binary, directory, "6\n")
+        assert result.returncode == 1 and message in result.stderr and "(network.txt)" in result.stderr, result.stderr
+        assert "Add incident" not in result.stdout
+        assert network.read_text(encoding="utf-8") == contents
+
+
 if __name__ == "__main__":
     executable = Path(sys.argv[1]).resolve()
     checks = (check_demo, check_invalid_input, check_eof, check_save_and_restart,
-              check_filters_and_summary, check_rejected_files, check_failed_saves)
+              check_filters_and_summary, check_rejected_files, check_failed_saves, check_network_features)
     for check in checks:
         with tempfile.TemporaryDirectory(prefix="incident-desk-test-") as directory:
             check(executable, Path(directory))

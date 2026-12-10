@@ -1,6 +1,8 @@
 #ifndef INCIDENT_DESK_H
 #define INCIDENT_DESK_H
 
+#include "device_index.h"
+
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -22,13 +24,22 @@ struct Incident {
 
 bool hasRequiredText(const std::string& text);
 
+// Separate-chaining hash table keyed by incident ID. It owns every record for the whole session.
 class IncidentTable {
 public:
+    static constexpr std::size_t initialBuckets = 17;
+
+    IncidentTable();
     ~IncidentTable();
     Incident& insert(Incident incident);
     Incident* find(int id);
     const Incident* find(int id) const;
     std::vector<const Incident*> records() const;
+
+    std::size_t size() const { return size_; }
+    std::size_t bucketCount() const { return buckets_.size(); }
+    // Load factor = number of records / number of buckets. Insert keeps it at or below 0.75.
+    double loadFactor() const { return static_cast<double>(size_) / static_cast<double>(buckets_.size()); }
 
 private:
     struct Node {
@@ -36,9 +47,10 @@ private:
         std::unique_ptr<Node> next;
     };
 
-    static constexpr int bucketCount = 17;
-    std::array<std::unique_ptr<Node>, bucketCount> buckets_{};
+    std::vector<std::unique_ptr<Node>> buckets_;
+    std::size_t size_ = 0;
     Node* findNode(int id) const;
+    void rehash(std::size_t newBucketCount);
 };
 
 class ActiveList {
@@ -81,6 +93,8 @@ struct IncidentSummary {
     std::size_t inProgress = 0;
     std::size_t resolved = 0;
     std::array<std::size_t, 4> bySeverity{};
+    std::size_t hashBuckets = 0;
+    double loadFactor = 0.0;
 
     std::size_t active() const { return open + inProgress; }
     std::size_t total() const { return active() + resolved; }
@@ -101,11 +115,17 @@ public:
     StatusChange changeStatus(int id, Status status);
     const Incident* undo();
 
+    // Device index (AVL tree) operations.
+    std::vector<DeviceIndex::Entry> devicesInOrder() const;
+    std::vector<const Incident*> incidentsOnDevice(const std::string& device) const;
+    int deviceTreeHeight() const { return devices_.height(); }
+
 private:
     // Members are destroyed in reverse order, so the list dies before its records.
     IncidentTable records_;
     ActiveList active_;
     UndoStack history_;
+    DeviceIndex devices_;  // Stores IDs only, so its lifetime does not depend on the table.
     int lastId_ = 0;
 
     const Incident& storeRecord(Incident incident);
