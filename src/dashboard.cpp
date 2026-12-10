@@ -4,6 +4,7 @@
 
 #include "incident_storage.h"
 #include "network_map.h"
+#include "text_algorithms.h"
 #include "web_server.h"
 
 #include <unistd.h>
@@ -190,8 +191,17 @@ HttpResponse addIncident(DashboardState& app, const HttpRequest& request) {
         return fail(400, "Choose a severity.");
     }
     try {
+        // Likely duplicates are found before the new report joins the active list.
+        const auto similar = similarActiveIncidents(app.desk, title);
         const Incident& added = app.desk.add(title, device, static_cast<Severity>(severity), description);
-        return ok("{\"incident\":" + incidentJson(added) + "," + savedJson(app.desk) + "}");
+        std::string matches = "[";
+        for (std::size_t index = 0; index < similar.size(); ++index) {
+            matches += (index ? "," : "") + std::string("{\"id\":") + std::to_string(similar[index].incident->id) +
+                       ",\"title\":" + jsonString(similar[index].incident->title) +
+                       ",\"percent\":" + std::to_string(static_cast<int>(similar[index].similarity * 100 + 0.5)) + "}";
+        }
+        return ok("{\"incident\":" + incidentJson(added) + ",\"similar\":" + matches + "]," +
+                  savedJson(app.desk) + "}");
     } catch (const std::exception& error) {
         return fail(400, error.what());
     }
@@ -272,6 +282,21 @@ HttpResponse path(const DashboardState& app, const HttpRequest& request) {
     return ok(json + "]}");
 }
 
+HttpResponse compression(const DashboardState& app) {
+    const ArchiveReport report = archiveReport(app.desk);
+    std::string json = "{\"characters\":" + std::to_string(report.characters) +
+                       ",\"distinctSymbols\":" + std::to_string(report.distinctSymbols) +
+                       ",\"fixedBits\":" + std::to_string(report.fixedBits) +
+                       ",\"huffmanBits\":" + std::to_string(report.huffmanBits) +
+                       ",\"roundTrip\":" + (report.roundTrip ? "true" : "false") + ",\"common\":[";
+    for (std::size_t index = 0; index < report.commonSymbols.size(); ++index) {
+        const auto& symbol = report.commonSymbols[index];
+        json += (index ? "," : "") + std::string("{\"symbol\":") + jsonString(std::string(1, symbol.symbol)) +
+                ",\"count\":" + std::to_string(symbol.count) + ",\"code\":" + jsonString(symbol.code) + "}";
+    }
+    return ok(json + "]}");
+}
+
 // Sends each request to the matching function above.
 HttpResponse route(DashboardState& app, const HttpRequest& request) {
     const bool get = request.method == "GET";
@@ -283,6 +308,7 @@ HttpResponse route(DashboardState& app, const HttpRequest& request) {
     if (get && request.path == "/api/filter") return filterIncidents(app, request);
     if (get && request.path == "/api/blast") return blast(app, request);
     if (get && request.path == "/api/path") return path(app, request);
+    if (get && request.path == "/api/compression") return compression(app);
     if (!get && request.path == "/api/add") return addIncident(app, request);
     if (!get && request.path == "/api/status") return changeStatus(app, request);
     if (!get && request.path == "/api/undo") return undoChange(app);

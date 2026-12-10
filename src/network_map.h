@@ -28,14 +28,15 @@ private:
 };
 
 // Chapter 9: a binary min-heap stored in a vector (a complete binary tree in array form).
-// Dijkstra's algorithm uses it as its priority queue. Items compare by distance, then by vertex
-// number so that ties always come out in the same order.
+// It is the priority queue for Dijkstra's algorithm (priority = distance, id = vertex) and for
+// Huffman coding (priority = character count, id = tree node). Items compare by priority, then by
+// id, so ties always come out in the same order.
 // Parent(i) = (i - 1) / 2, left child = 2i + 1, right child = 2i + 2.
 class MinHeap {
 public:
     struct Item {
-        int distance;
-        int vertex;
+        int priority;
+        int id;
     };
 
     void push(Item item);  // Sift up. O(log n), amortized for vector growth.

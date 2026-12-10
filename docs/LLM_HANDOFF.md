@@ -1,13 +1,14 @@
 # Cyber Incident Desk handoff for a new chat
 
-Updated December 9, 2026 (chapter-coverage extension). The project authors are Tyler Rex and James Clarke. This document carries the project context into another LLM session.
+Updated December 10, 2026 (Chapter 11 and the Final Project 2 package). The project authors are Tyler Rex and James Clarke. This document carries the project context into another LLM session.
 
 ## Start here
 
 - **Workspace** `/Users/trexed/Desktop/triage-manager`, opened in VS Code on Tyler's Mac.
 - **Published final app** GitHub `Trexed1/triage-manager` on `main`. The final implementation was verified on GitHub, and the Assignment 13 draft pins published commit `8f76269195d5dff0002b88cb4d6336c611fdf946`. [Repository](https://github.com/Trexed1/triage-manager) · [Pinned commit](https://github.com/Trexed1/triage-manager/commit/8f76269195d5dff0002b88cb4d6336c611fdf946)
-- **Current work (December 10)** Added a local browser dashboard (`./build/incident_dashboard`, page at `http://127.0.0.1:8080/`) and regenerated the Assignment 13 Canvas post and PDF for tag `assignment13`. Tyler asked to commit directly on `main` for this work. Check the tag exists on GitHub before posting. Two peer replies are still needed when classmates post. [Dashboard verification](../HANDOFF.md#dashboard-and-submission-verification)
-- **Earlier work (December 9, later)** Tyler supplied the CS 210 chapter list and chose to treat "every structure taught" as one meaningful use per chapter, covering Chapters 1–10 now and skipping Chapter 11. That **chapter-coverage extension is implemented and verified locally but not committed or published.** Next: Tyler creates a feature branch, commits, reviews, and pushes, following the manual Git rules. Then decide whether to update the Assignment 13 Canvas draft and PDF, which still describe commit `8f76269`, to the new version. No classmates had posted yet.
+- **Current work (December 10, later)** Chapter 11 is implemented (LCS duplicate warning, Huffman archive report in `src/text_algorithms.*`) with a Makefile. The Final Project 2 package is drafted: [report](Rex_Tyler_FinalReport.pdf), [slides](Rex_Tyler_FinalPresentation.pdf), [video script](FINAL_VIDEO_SCRIPT.md), and [Canvas post](Final_Canvas_Post.html) for tag `final-submission`. Tyler committed and pushed it on `main` with tag `final-submission`. He works on `main` with no feature branches and wants no AI co-author lines in commit messages. Due December 17, 2026, 11:59 p.m. Pacific. Remaining: record the video, replace `VIDEO_LINK_HERE` in the post, post to Canvas, and write two peer replies. [Verification](../HANDOFF.md#final-project-verification)
+- **Assignment 13 (December 10)** Dashboard and the Assignment 13 package, committed by Tyler as `72b5859` with tag `assignment13`. [Dashboard verification](../HANDOFF.md#dashboard-and-submission-verification)
+- **Earlier work (December 9, later)** Tyler supplied the CS 210 chapter list and chose to treat "every structure taught" as one meaningful use per chapter, covering Chapters 1–10 first. Chapter 11 was added on December 10. The extension was merged to GitHub through PR #2.
 - **App status** Published commit `8f76269` has the original three custom structures. The local working tree adds hash-table resizing, our own merge sort and binary search, an AVL device index, and a network graph with a linked queue, a min-heap, BFS, and Dijkstra. [Chapter table](../README.md#data-structures-and-operation-costs) · [Verification](../HANDOFF.md#chapter-structures-verification)
 - **Dashboard** Built on December 10 as a local browser dashboard without a terminal panel. See the README's Dashboard section.
 
@@ -51,7 +52,7 @@ The intermediate build used six menu options and held records in memory. The fin
 - [src/incident_storage.h](../src/incident_storage.h) and [src/incident_storage.cpp](../src/incident_storage.cpp) contain `loadIncidents` and `saveIncidents`. The default `incidents.txt` is relative to the current working directory. Its first line is `CYBER_INCIDENT_DESK 1` and its second line is the record count. Rows store the ID, numeric severity and status, and three quoted text fields. Severity values are Critical `1`, High `2`, Medium `3`, and Low `4`. Status values are Open `1`, In Progress `2`, and Resolved `3`. Quoted fields preserve spaces, pipes, backslashes, and quotes.
 - The loader validates every record and rebuilds the active list. Missing files start an empty session. A malformed or unsupported save prevents startup and leaves the source file available for recovery. Saving writes beside the destination to a unique temporary file, checks the write and close, then renames it over the previous save. The app is designed for one editor per file. Concurrent separate sessions can overwrite each other's saves, and the last successful save wins.
 - [src/main.cpp](../src/main.cpp) contains the menu, prompts, validation, and save or exit handling. It calls the same core operations that a later GUI can use.
-- [tests/core_tests.cpp](../tests/core_tests.cpp) exercises the core directly. [tests/terminal_flow.py](../tests/terminal_flow.py) runs the real executable, with an isolated working directory for each group. [Checkpoint input](../examples/checkpoint-input.txt), [final demo input](../examples/final-demo-input.txt), and [restart input](../examples/final-restart-input.txt) are the reproducible examples.
+- [tests/core_tests.cpp](../tests/core_tests.cpp) exercises the core directly. [tests/terminal_tests.cpp](../tests/terminal_tests.cpp) and [tests/dashboard_tests.cpp](../tests/dashboard_tests.cpp) run the real executables, with an isolated working directory for each group. [Checkpoint input](../examples/checkpoint-input.txt), [final demo input](../examples/final-demo-input.txt), and [restart input](../examples/final-restart-input.txt) are the reproducible examples.
 
 ### Complexity for explaining the design
 
@@ -68,14 +69,11 @@ Let `n` be total incidents, `a` active incidents, `b` buckets, `k` filter matche
 From the repo root:
 
 ```sh
-mkdir -p build
-clang++ -std=c++17 -Wall -Wextra -Wpedantic src/main.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp src/incident_storage.cpp -o build/cyber_incident_desk
-clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/core_tests.cpp src/incident_desk.cpp src/device_index.cpp src/network_map.cpp -o build/core_tests
-./build/core_tests
-python3 tests/terminal_flow.py ./build/cyber_incident_desk
+make        # builds both programs and all three C++ test programs
+make test   # runs core_tests, terminal_tests, and dashboard_tests
 ```
 
-These are the commands for the local chapter-extension version, which reported 13 core and 8 terminal groups passing on December 9. The published commit `8f76269` builds without `device_index.cpp` and `network_map.cpp`. For that published version, the final source, test files, and input fixtures matched the published commit. On December 9, both suites reported seven passing test groups and the save-and-restart replay passed. Verified environment was arm64 macOS 27.2.1, Apple clang 16.0.0, and Python 3.14.0. Earlier final runs also passed UndefinedBehaviorSanitizer. The local AddressSanitizer runtime aborted on a minimal program before the app could be checked. Report actual outcomes if you rerun tests.
+On December 10 this reported 15 core, 9 terminal, and 2 dashboard test groups passing, with no compiler warnings, and the same under UndefinedBehaviorSanitizer. All tests are C++ (the Python test scripts were replaced that day). Verified on arm64 macOS 27.2.1 with Apple clang 16.0.0. The local AddressSanitizer runtime aborts on a minimal program, so ASan was not used. Report actual outcomes if you rerun tests.
 
 Launch interactively with `./build/cyber_incident_desk` from the repo root. To preserve Tyler's usual session file during practice, run the app in a fresh working directory or use the demo's isolation commands. Keep local `incidents.txt` and temporary saves out of the repository.
 

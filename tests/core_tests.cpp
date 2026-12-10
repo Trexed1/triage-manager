@@ -2,6 +2,7 @@
 #include "../src/device_index.h"
 #include "../src/incident_desk.h"
 #include "../src/network_map.h"
+#include "../src/text_algorithms.h"
 
 #include <initializer_list>
 #include <iostream>
@@ -346,11 +347,11 @@ void queueAndHeap() {
         heap.push({distance, distance * 10});
     }
     std::vector<int> popped;
-    while (!heap.empty()) popped.push_back(heap.pop().distance);
+    while (!heap.empty()) popped.push_back(heap.pop().priority);
     expect(popped == std::vector<int>{1, 2, 3, 4, 4, 5, 6, 7, 8, 9}, "The heap should pop the smallest first");
     heap.push({5, 2});
     heap.push({5, 1});
-    expect(heap.pop().vertex == 1 && heap.pop().vertex == 2, "Equal distances should pop by vertex number");
+    expect(heap.pop().id == 1 && heap.pop().id == 2, "Equal priorities should pop by id");
 }
 
 NetworkMap sampleNetwork() {
@@ -423,6 +424,73 @@ void blastRadiusUsesDeskRecords() {
     expect(exposed[3].device == "server-test" && ids(exposed[3]) == std::vector<int>{4}, "Server case");
 }
 
+void longestCommonSubsequenceAndDuplicates() {
+    // Study guide example: X = ABCD, Y = ACBD has an LCS of length 3 (ABD or ACD).
+    expect(longestCommonSubsequence("ABCD", "ACBD") == 3, "LCS of ABCD and ACBD should be 3");
+    expect(longestCommonSubsequence("", "abc") == 0 && longestCommonSubsequence("abc", "abc") == 3 &&
+               longestCommonSubsequence("abc", "xyz") == 0,
+           "LCS edge cases");
+    expect(titleSimilarity("Failed Admin Logins", "failed admin logins") == 1.0, "Similarity should ignore case");
+    expect(titleSimilarity("abc", "xyz") == 0.0, "Unrelated text should score 0");
+
+    IncidentDesk desk;
+    desk.add("Failed admin logins", "server-test", Severity::High, "Review");
+    desk.add("Suspected ransomware", "ws-07", Severity::Critical, "Review");
+    desk.add("Failed admin login burst", "server-test", Severity::Low, "Review");
+    desk.add("Suspicious email", "mailbox-test", Severity::Medium, "Review");
+
+    const auto matches = similarActiveIncidents(desk, "Failed admin login attempts");
+    expect(matches.size() == 2 && matches[0].incident->id == 1 && matches[1].incident->id == 3 &&
+               matches[0].similarity > matches[1].similarity && matches[1].similarity >= 0.75,
+           "Near-duplicate titles should be found, most similar first");
+    expect(similarActiveIncidents(desk, "Phishing email").empty(), "Unrelated titles should not match");
+    expect(desk.changeStatus(1, Status::Resolved) == StatusChange::Changed, "Resolve #1");
+    const auto afterResolve = similarActiveIncidents(desk, "Failed admin login attempts");
+    expect(afterResolve.size() == 1 && afterResolve[0].incident->id == 3, "Resolved incidents should be skipped");
+}
+
+void huffmanCoding() {
+    // Study guide example: frequencies A5 B9 C12 D13 E16 F45 give these exact codes.
+    std::string text = std::string(5, 'A') + std::string(9, 'B') + std::string(12, 'C') +
+                       std::string(13, 'D') + std::string(16, 'E') + std::string(45, 'F');
+    const HuffmanCode code(text);
+    std::vector<std::string> codes;
+    for (char symbol : std::string("FEDCBA")) {
+        for (const auto& entry : code.symbols()) {
+            if (entry.symbol == symbol) codes.push_back(entry.code);
+        }
+    }
+    expect(codes == std::vector<std::string>{"0", "111", "101", "100", "1101", "1100"},
+           "Huffman codes should match the study guide tree");
+    expect(code.symbols().front().symbol == 'F' && code.symbols().back().symbol == 'A',
+           "Symbols should be listed most frequent first");
+    const std::string bits = code.encode(text);
+    expect(bits.size() == 224 && code.decode(bits) == text, "Encoding should take 224 bits and decode exactly");
+    expect(code.encode("FACE") == "01100100111" && code.decode("01100100111") == "FACE",
+           "Encoding and decoding a short word");
+
+    const HuffmanCode single("zzzz");
+    expect(single.encode("zz") == "00" && single.decode("000") == "zzz", "One symbol still gets a 1-bit code");
+    const HuffmanCode empty("");
+    expect(empty.symbolCount() == 0 && empty.decode("") == "", "Empty text has no codes");
+    bool rejected = false;
+    try {
+        code.encode("Z");
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    expect(rejected, "Characters outside the original text cannot be encoded");
+
+    IncidentDesk desk;
+    expect(archiveReport(desk).characters == 0 && archiveReport(desk).roundTrip, "An empty archive");
+    desk.add("Suspicious email", "mailbox-test", Severity::Medium, "Employee reported a link");
+    desk.add("Outdated software", "ws-22", Severity::Low, "Inventory flag");
+    const ArchiveReport report = archiveReport(desk);
+    expect(report.roundTrip && report.characters > 0 && report.fixedBits == 8 * report.characters &&
+               report.huffmanBits < report.fixedBits && report.commonSymbols.size() == 5,
+           "The archive should compress and decode exactly");
+}
+
 }  // namespace
 
 int main() {
@@ -440,9 +508,11 @@ int main() {
         queueAndHeap();
         networkSearches();
         blastRadiusUsesDeskRecords();
+        longestCommonSubsequenceAndDuplicates();
+        huffmanCoding();
     } catch (const std::exception& error) {
         std::cerr << "Core tests failed: " << error.what() << '\n';
         return 1;
     }
-    std::cout << "13 core test groups passed.\n";
+    std::cout << "15 core test groups passed.\n";
 }

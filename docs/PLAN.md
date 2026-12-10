@@ -1,6 +1,6 @@
 # Project plan
 
-The final application, tests, and reproducible demonstration are complete locally. A chapter-coverage extension (Milestone 5) adds one meaningful use for each course chapter from 1 through 10 and is verified locally but not yet committed or published. Tyler Rex and James Clarke still need to review the finished code, rehearse the demo, and prepare the final submission materials.
+The application covers every CS 210 chapter from 1 through 11 and is verified locally. The Final Project 2 report, slides, video script, and Canvas post are drafted (Milestone 7). The package is on GitHub under tag `final-submission`. Still to do: Tyler and James record the video, and Tyler posts to Canvas and writes two peer replies. Due December 17, 2026, 11:59 p.m. Pacific.
 
 ## Milestone 0 — Buildable setup
 
@@ -27,8 +27,7 @@ The final application, tests, and reproducible demonstration are complete locall
 ## Milestone 4 — Final documentation and submission
 
 - Review the completed README and later verify the published repository contains the final source, examples, and build and run instructions.
-- Prepare a five-slide presentation, a five-page PDF report using the project formatting rules, and a video lasting at most five minutes.
-- Confirm Canvas requirements, exact deadlines and cutoff times, and the submission steps for each student. December 11 was reported in lecture as the final deadline and awaits Canvas confirmation.
+- The five-slide presentation, five-page report, and video script are drafted. See Milestone 7.
 
 ## Milestone 5 — Chapter coverage extension
 
@@ -43,6 +42,13 @@ The final application, tests, and reproducible demonstration are complete locall
 - Added a local browser dashboard (`src/dashboard.cpp`, `src/web_server.*`, `dashboard/index.html`) that uses the same core as the terminal menu, with `tests/dashboard_flow.py`.
 - Regenerated the Assignment 13 Canvas post with all current source and the one-page PDF. Both name tag `assignment13` as the submitted version.
 - Remaining: Tyler commits on `main`, creates and pushes tag `assignment13`, checks the tag link, posts to Canvas with the PDF, and writes two peer replies. Then the final presentation, report, and video.
+
+## Milestone 7 — Chapter 11 and final project package
+
+- Added `src/text_algorithms.*`: LCS dynamic programming for a duplicate-report warning (75% title similarity) and greedy Huffman coding, built with the existing min-heap, for the archive compression report (menu option `13` and a dashboard panel). Added a Makefile.
+- Verified with 15 core, 9 terminal, and 2 dashboard test groups, UndefinedBehaviorSanitizer, and the documented replay. [Verification log](../HANDOFF.md#final-project-verification)
+- Prepared `docs/Rex_Tyler_FinalReport.pdf` (five pages), `docs/Rex_Tyler_FinalPresentation.pdf` (five slides), `docs/FINAL_VIDEO_SCRIPT.md`, and `docs/Final_Canvas_Post.html` (tag `final-submission`, video link placeholder).
+- Committed and pushed on `main` with tag `final-submission` on December 10. Remaining: record the video and add its link, post to Canvas with the report and slides, and write two peer replies.
 
 ## Implemented design
 
@@ -60,8 +66,8 @@ Order active incidents by severity from Critical through Low, then by ascending 
 
 ## Recent work
 
+- 2026-12-10 — Added Chapter 11 and the Makefile, and drafted the final report, slides, video script, and Canvas post.
 - 2026-12-10 — Added the local dashboard and regenerated the Assignment 13 post and PDF.
 - 2026-12-09 — Added the chapter-coverage extension (rehashing, merge sort, binary search, AVL device index, queue, heap, and network graph) and verified it locally.
 - 2026-12-06 — Finished persistence, filters, and summary counts, and verified the final two-session demo.
 - 2026-12-06 — Implemented the checkpoint, ran the core and terminal checks, and documented the demo and verification limits.
-- 2026-12-05 — Completed the buildable starter and project planning documents.
