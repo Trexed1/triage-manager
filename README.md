@@ -129,6 +129,16 @@ clang++ -std=c++17 -Wall -Wextra -Wpedantic tests/dashboard_tests.cpp -o build/d
 
 All 15 core test groups, 9 terminal test groups, and 2 dashboard test groups passed, including a restart, a save failure, the network options, and the dashboard's safety checks. The UndefinedBehaviorSanitizer builds passed the same checks. [Verification log](HANDOFF.md#chapter-structures-verification)
 
+## Required data structures: where and why
+
+| Required structure | Where it is used | Why we chose it |
+|---|---|---|
+| List | `ActiveList` in `src/incident_desk.h`, a sorted singly linked list of active incidents | Analysts work the most severe case first. Keeping the list sorted on insert means listing the queue never needs a sort, and resolving a case unlinks it from any position. |
+| Stack and queue | `UndoStack` in `src/incident_desk.h`; `VertexQueue` in `src/network_map.h` | Undo must reverse the newest change first, which is last-in, first-out. Breadth-first search visits devices in order of distance, which needs first-in, first-out. |
+| Hash table | `IncidentTable` in `src/incident_desk.h`, separate chaining keyed by incident ID | Find by ID is the most common lookup and must also reach resolved cases. Hashing gives expected O(1) lookup instead of scanning every record. |
+| Tree | `DeviceIndex` in `src/device_index.h`, an AVL tree keyed by device name | It lists devices A–Z with an inorder traversal, and rebalancing keeps the height O(log d) even when names arrive in sorted order. |
+| Graph | `NetworkMap` in `src/network_map.h`, a weighted adjacency list | A network is a graph of devices and links. BFS finds the blast radius of an incident, and Dijkstra finds the cheapest path to a server. |
+
 ## Data structures and operation costs
 
 Let `n` be total incidents, `a` active incidents, `b` hash buckets, `d` distinct devices, `k` filter matches, `u` undo entries, `s` serialized bytes, and `V` and `E` the devices and links on the network map. The core structures below are our own implementations. `std::vector` and `std::array` hold supporting data.
@@ -170,12 +180,12 @@ Let `n` be total incidents, `a` active incidents, `b` hash buckets, `d` distinct
 
 ## Remaining work
 
-The [report](docs/Rex_Tyler_FinalReport.pdf), [slides](docs/Rex_Tyler_FinalPresentation.pdf), and [video script](docs/FINAL_VIDEO_SCRIPT.md) are drafted. Both authors still need to rehearse the demo and record the video, which is limited to five minutes. Then submit the Canvas post with the video link. [Milestone plan](docs/PLAN.md)
+The [report](docs/Rex_Tyler_FinalReport.pdf), [slides](docs/Rex_Tyler_FinalPresentation.pdf), and [video script](docs/FINAL_VIDEO_SCRIPT.md) are finished. Still to do: record the video (five minutes at most), post the Final Project 2 discussion with the video link, and submit Final Project 3. [Milestone plan](docs/PLAN.md)
 
 ## Partner workflow
 
 Agree together on how to divide work by milestone or component. Use feature branches, review changes together before merging into `main`, and follow the [manual Git workflow](AGENTS.md#manual-git-workflow). Both students should build and run the program and be able to explain how each structure in the chapter table works, how the structures stay consistent, and what their operations cost.
 
-## AI assistance and review
+## AI disclosure
 
-AI assisted with implementation, testing, and documentation. Tyler Rex and James Clarke still need to review the finished code and practice explaining its behavior.
+We used AI (Claude) to help implement ideas, debug code, and create test cases.
